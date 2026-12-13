@@ -6,10 +6,7 @@
 const Diary = (() => {
   const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-  function subjectColor(name) {
-    const s = Store.SUBJECTS.find((x) => x.name === name);
-    return s ? s.color : "#4c453b";
-  }
+  const subjectColor = (name) => Store.subjectColor(name);
 
   function fmtDate(key) {
     const [y, m, d] = key.split("-").map(Number);
@@ -59,7 +56,7 @@ const Diary = (() => {
             ${s.memo ? `<p class="diary-memo">${esc(s.memo)}</p>` : ""}
           </div>
           <span class="diary-min">${s.minutes}分</span>
-          <button class="diary-del" aria-label="この記録を消す">×</button>
+          <button class="diary-edit" aria-label="この記録を直す">直す</button>
         </div>`;
       }
       html += `</div>`;
@@ -132,5 +129,5 @@ const Diary = (() => {
       <p class="vc-note">描き替え後に開いた日 ${c.openedAfter}日（うち修練した日 ${c.after}日）</p>`;
   }
 
-  return { renderDiary, renderStats };
+  return { renderDiary, renderStats, esc };
 })();

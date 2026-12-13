@@ -1,7 +1,7 @@
 {
-  "name": "小倉城天守再建之記",
-  "short_name": "小倉城再建",
-  "description": "勉強するほど小倉城が建っていく集中タイマー",
+  "name": "築城録",
+  "short_name": "築城録",
+  "description": "勉強するほど名城が建っていく集中タイマー",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#26211b",

@@ -11,3 +11,5 @@ desktop.ini
 # ログ・一時ファイル
 *.log
 .tmp/
+dist/
+.wrangler/

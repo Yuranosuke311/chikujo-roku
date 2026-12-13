@@ -1,0 +1,33 @@
+-- 効果測定（Supabase の SQL Editor で実行。表の持ち主の権限で全員分を数える）
+-- 成果仮説：公開から1か月で、妹以外の登録者 5人以上、うち週3日以上使う人が 2人以上なら継続（仮置き）
+
+-- 1) 登録者数と、登録から7日以内に修練した回数（先行指標）
+select
+  count(*)                                                        as 登録者,
+  count(*) filter (where first_session_at is not null)            as 一度でも修練した人,
+  count(*) filter (where first_session_at < created_at + interval '7 days') as 登録7日以内に修練した人
+from public.castle_saves;
+
+-- 2) 直近28日に修練した日数（週あたり）で並べる
+select
+  user_id,
+  state->>'name'                                                  as 名前,
+  created_at::date                                                as 登録日,
+  last_seen_at::date                                              as 最後に開いた日,
+  (select count(distinct (s->>'at')::timestamptz::date)
+     from jsonb_array_elements(state->'sessions') s
+    where (s->>'at')::timestamptz > now() - interval '28 days')    as 直近28日の修練日数,
+  round((select count(distinct (s->>'at')::timestamptz::date)
+     from jsonb_array_elements(state->'sessions') s
+    where (s->>'at')::timestamptz > now() - interval '28 days') / 4.0, 1) as 週あたり
+from public.castle_saves
+order by 直近28日の修練日数 desc;
+
+-- 3) 日誌の科目を自分で変えた人の割合（科目の編集が役に立っているか）
+--    成果仮説：ログインした人の 3割以上が科目を変えていれば役に立っている、1割未満なら初めの科目で足りている（仮置き）
+select
+  count(*)                                                        as 登録者,
+  count(*) filter (where state->'subjects' is not null
+    and state->'subjects' <> '[{"name":"国語","color":"#a63c2e"},{"name":"数学","color":"#32485e"},{"name":"英語","color":"#5a6b45"},{"name":"理科","color":"#9c7c34"},{"name":"社会","color":"#6d4a68"},{"name":"その他","color":"#4c453b"}]'::jsonb)
+                                                                  as 科目を変えた人
+from public.castle_saves;
