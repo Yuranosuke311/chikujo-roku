@@ -762,11 +762,11 @@ body::before {
 .splash-title {
   font-family: var(--serif);
   writing-mode: vertical-rl;
-  font-size: 30px;
+  font-size: 46px;
   font-weight: 800;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.25em;
   margin: 0 auto 26px;
-  height: 240px;
+  height: 220px;
   border-right: 1px solid var(--kin);
   border-left: 1px solid var(--kin);
   padding: 8px 14px;

@@ -137,11 +137,11 @@
     $("timer-reward").textContent =
       `${session.battle ? "合戦モード　" : ""}此度の戦果 ${reward.toLocaleString()}石`;
     $("running-label").textContent = session.battle ? "合戦の陣" : "集中の陣";
-    document.title = `${m}:${String(s).padStart(2, "0")} 集中中 — 城普請`;
+    document.title = `${m}:${String(s).padStart(2, "0")} 集中中 — 築城録`;
   };
 
   Timer.onComplete = (minutes, session, retreated) => {
-    document.title = "小倉城天守再建之記";
+    document.title = "築城録";
     showSetup();
     if (navigator.vibrate) navigator.vibrate([80, 60, 200]);
     if (minutes < 1) {

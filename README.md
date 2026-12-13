@@ -1,4 +1,4 @@
-# 小倉城天守再建之記
+# 築城録（ちくじょうろく）
 
 勉強するほど 3D の名城が建っていく、スマホ向け集中タイマー。
 最初の城は小倉城。完成させると「巡見（ガチャ）」で日本の名城の縄張図を集め、次の城を普請できる。
@@ -93,7 +93,7 @@
 ブラウザのセキュリティ上、file:// では動かないので簡易サーバーを使う。
 
 ```bash
-cd kokura-castle-timer
+cd chikujo-roku
 python -m http.server 8000
 # → http://localhost:8000 を開く
 ```
@@ -108,7 +108,7 @@ python -m http.server 8000
 ### Vercel
 ```bash
 npm i -g vercel
-cd kokura-castle-timer
+cd chikujo-roku
 vercel --prod
 ```
 
@@ -128,7 +128,7 @@ vercel --prod
 ## ファイル構成
 
 ```
-kokura-castle-timer/
+chikujo-roku/
 ├── index.html          画面構造
 ├── css/style.css       和紙×墨×朱のスタイル
 ├── assets/shachi.png   鯱の実写切り抜き（クレジット参照）

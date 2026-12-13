@@ -19,7 +19,7 @@
 
 1. https://console.cloud.google.com でプロジェクトを作る（名前は何でもよい）。
 2. **Google Auth Platform**（旧「OAuth 同意画面」）を開き、次を設定する。
-   - アプリ名（例：小倉城天守再建之記）とサポートメールを入れる。
+   - アプリ名（例：築城録）とサポートメールを入れる。
    - 対象は **外部（External）** にする。
    - 公開ステータスを **本番（In production）** にする。
      - テスト中のままだと、登録したテストユーザーしかログインできない。
@@ -37,10 +37,10 @@
 2. 手順 2-4 のクライアント ID とクライアント シークレットを貼って保存する。
    - シークレットは Supabase の管理画面にだけ入れる。アプリのコードや git には絶対に入れない。
 3. **Authentication → URL Configuration** を開く。
-   - **Site URL** に公開する URL を書く（例：`https://<GitHubユーザー名>.github.io/kokura-castle-timer/`）。
+   - **Site URL** に公開する URL を書く（例：`https://<GitHubユーザー名>.github.io/chikujo-roku/`）。
    - **Redirect URLs** に、ログイン後に戻ってよい URL をすべて足す。
      - `http://localhost:8766/`
-     - `https://<GitHubユーザー名>.github.io/kokura-castle-timer/`
+     - `https://<GitHubユーザー名>.github.io/chikujo-roku/`
 
 ## 4. `js/cloud-config.js` に接続先を書く
 
