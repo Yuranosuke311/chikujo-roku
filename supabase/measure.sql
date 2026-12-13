@@ -31,3 +31,23 @@ select
     and state->'subjects' <> '[{"name":"国語","color":"#a63c2e"},{"name":"数学","color":"#32485e"},{"name":"英語","color":"#5a6b45"},{"name":"理科","color":"#9c7c34"},{"name":"社会","color":"#6d4a68"},{"name":"その他","color":"#4c453b"}]'::jsonb)
                                                                   as 科目を変えた人
 from public.castle_saves;
+
+-- 4) 偶然の合戦を入れた日（2026-12-14 公開）の前後4週間で、修練した日1日あたりの出陣回数を比べる
+--    成果仮説：後の方が 0.3回以上多ければ続ける。変わらなければ確率や出方を見直す（仮置き・2027年1月末に判断）
+with s as (
+  select (x->>'at')::timestamptz as at, coalesce(x->>'battleBy', '') as battle_by, (x->>'battle')::boolean as battle
+    from public.castle_saves, jsonb_array_elements(state->'sessions') x
+),
+t as (
+  select case when at >= '2026-12-14' then '後' else '前' end as 期間, at::date as d, battle_by, battle
+    from s
+   where at >= timestamptz '2026-12-14' - interval '28 days' and at < timestamptz '2026-12-14' + interval '28 days'
+)
+select 期間,
+       count(*)                                         as 出陣回数,
+       count(distinct d)                                as 修練した日数,
+       round(count(*)::numeric / nullif(count(distinct d), 0), 2) as 一日あたり出陣,
+       count(*) filter (where battle_by = 'chance')     as 偶然の合戦
+  from t
+ group by 期間
+ order by 期間 desc;

@@ -7,6 +7,8 @@
 const Store = (() => {
   const KEY = "kokura-castle-v1";
   const KOKU_PER_MIN = 10;
+  // 出陣したときに合戦（石高二倍）となる確率。おおよそ十回に一度
+  const BATTLE_CHANCE = 0.1;
   const KANJI = ["一", "二", "三", "四", "五", "六"];
   // 3D の見た目の版。上げると、切り替えた日が visualHistory に残る（効果測定用）
   const VISUAL_VERSION = 2;
@@ -288,6 +290,7 @@ const Store = (() => {
       subject: subject || "その他",
       memo: memo || "",
       battle: !!battle,
+      ...(battle ? { battleBy: "chance" } : {}),   // 偶然の合戦（以前は本人が選べた。その記録には付かない）
       koku: earned,
       castle: state.currentCastle,
     };
@@ -410,7 +413,7 @@ const Store = (() => {
     get state() { return state; },
     get revision() { return revision; },
     get subjects() { return state.subjects; },
-    TITLES, DEFAULT_SUBJECTS, SUBJECT_COLORS, KOKU_PER_MIN, NAME_MAX, SUBJECT_NAME_MAX, MEMO_MAX,
+    TITLES, BATTLE_CHANCE, DEFAULT_SUBJECTS, SUBJECT_COLORS, KOKU_PER_MIN, NAME_MAX, SUBJECT_NAME_MAX, MEMO_MAX,
     dateKey, kokuFor, addSession, deleteSession, titleFor,
     stagesFor, progressOf, stageIndexFor, stageProgressFor, isComplete,
     minutesOn, sessionsOn, weekMinutes, streak, subjectTotals, visualCompare,
