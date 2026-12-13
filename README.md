@@ -101,17 +101,16 @@ python -m http.server 8000
 
 ## 公開する（無料）
 
-### GitHub Pages
-1. このフォルダを GitHub リポジトリに push
-2. Settings → Pages → Branch を `main` に設定
-3. 発行された URL を共有する（クラウド保存を使うなら、その URL を Supabase のリダイレクト先にも登録する）
+公開版：https://chikujo-roku.pages.dev/ （Cloudflare Pages）
 
-### Vercel
 ```bash
-npm i -g vercel
-cd chikujo-roku
-vercel --prod
+npx wrangler login                    # 初回だけ
+bash scripts/deploy-cloudflare.sh     # dist/ を作って公開する
 ```
+
+- 配るのは画面に要るファイル（`index.html`・`privacy.html`・`manifest.json`・`icon.svg`・`css/`・`js/`・`assets/`）だけ。README・docs・supabase は配らない
+- 公開先の URL を変えたら、Google の OAuth クライアントと Supabase のリダイレクト先も書き直す（[docs/cloud-setup.md](docs/cloud-setup.md)）
+- GitHub Pages や Vercel などの静的ホスティングでも、同じファイルを置けば動く
 
 スマホの Chrome / Safari で開き「ホーム画面に追加」すると
 アプリのように全画面で使える（manifest.json 設定済み）。
@@ -150,6 +149,8 @@ chikujo-roku/
 │   └── app.js          画面の配線・演出・CONFIG
 ├── supabase/           表と権限の SQL（schema.sql）、効果測定の SQL（measure.sql）
 ├── docs/cloud-setup.md クラウド保存の設定手順
+├── scripts/deploy-cloudflare.sh  Cloudflare Pages への公開（dist/ を作って配る）
+├── privacy.html        記録の扱い（プライバシーポリシー）
 ├── icon.svg            アイコン（九曜紋）
 └── manifest.json       PWA設定（ホーム画面追加用）
 ```

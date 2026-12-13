@@ -22,9 +22,9 @@
    - アプリ名（例：築城録）とサポートメールを入れる。
    - 対象は **外部（External）** にする。
    - **ブランディング** で次を入れる（本番にするのに必須）。
-     - ホームページ：`https://<GitHubユーザー名>.github.io/chikujo-roku/`
-     - プライバシーポリシー：`https://<GitHubユーザー名>.github.io/chikujo-roku/privacy.html`（このリポジトリの [privacy.html](../privacy.html)）
-     - 承認済みドメイン：`<プロジェクトID>.supabase.co` と `<GitHubユーザー名>.github.io`
+     - ホームページ：`https://chikujo-roku.pages.dev/`
+     - プライバシーポリシー：`https://chikujo-roku.pages.dev/privacy.html`（このリポジトリの [privacy.html](../privacy.html)）
+     - 承認済みドメイン：`<プロジェクトID>.supabase.co` と `chikujo-roku.pages.dev`
      - ロゴは入れない。入れると Google の審査が必要になる。
    - 公開ステータスを **本番（In production）** にする。
      - テスト中のままだと、登録したテストユーザーしかログインできない。
@@ -32,7 +32,7 @@
 3. **クライアント → クライアントを作成** で、種類を **ウェブ アプリケーション** にする。
    - **承認済みの JavaScript 生成元**：アプリを開く URL の「生成元」だけを書く（パスは含めない）。
      - `http://localhost:8766`（ローカル確認用）
-     - `https://<GitHubユーザー名>.github.io`（GitHub Pages で公開する場合）
+     - `https://chikujo-roku.pages.dev`（公開版。Cloudflare Pages）
    - **承認済みのリダイレクト URI**：手順 1-3 で控えた Supabase の Callback URL。
 4. 作成後に出る **クライアント ID** と **クライアント シークレット** を控える。
 
@@ -42,10 +42,10 @@
 2. 手順 2-4 のクライアント ID とクライアント シークレットを貼って保存する。
    - シークレットは Supabase の管理画面にだけ入れる。アプリのコードや git には絶対に入れない。
 3. **Authentication → URL Configuration** を開く。
-   - **Site URL** に公開する URL を書く（例：`https://<GitHubユーザー名>.github.io/chikujo-roku/`）。
+   - **Site URL** に公開する URL を書く（例：`https://chikujo-roku.pages.dev/`）。
    - **Redirect URLs** に、ログイン後に戻ってよい URL をすべて足す。
      - `http://localhost:8766/`
-     - `https://<GitHubユーザー名>.github.io/chikujo-roku/`
+     - `https://chikujo-roku.pages.dev/`
 
 ## 4. `js/cloud-config.js` に接続先を書く
 
