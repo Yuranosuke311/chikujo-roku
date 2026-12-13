@@ -325,13 +325,16 @@ body::before {
   white-space: nowrap;
   padding-top: 2px;
 }
-.diary-del {
+.diary-edit {
   background: none;
-  border: none;
+  border: 1px solid var(--line);
   color: var(--sumi-3);
-  font-size: 14px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.1em;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
 }
 
 /* ============ 戦績 ============ */
@@ -845,3 +848,66 @@ body::before {
 .sync-choice:active { background: rgba(166, 60, 46, 0.08); }
 .sync-choice-h { font-family: var(--serif); font-size: 15px; letter-spacing: 0.15em; }
 .sync-choice-sum { font-size: 12px; line-height: 1.7; white-space: pre-line; color: var(--sumi-2); }
+
+/* ============ 名乗り・日誌の科目・記録を直す ============ */
+.name-row { display: flex; gap: 8px; padding: 0 20px; }
+.name-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  padding: 7px 10px;
+  background: rgba(255, 252, 243, 0.7);
+  border: 1px solid var(--line);
+  color: var(--sumi);
+}
+.name-input:focus { outline: none; border-color: var(--sumi-2); }
+#tab-senseki > .subject-preview { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px; }
+#tab-senseki > .subject-preview-btns { padding: 10px 20px 0; }
+.subject-rows { display: flex; flex-direction: column; gap: 8px; }
+.subject-row { display: flex; align-items: center; gap: 6px; }
+.subject-color {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--washi);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.subject-name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  padding: 7px 8px;
+  background: rgba(255, 252, 243, 0.7);
+  border: 1px solid var(--line);
+  color: var(--sumi);
+}
+.subject-name:focus { outline: none; border-color: var(--sumi-2); }
+.subject-move {
+  flex: none;
+  width: 30px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--sumi-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.subject-move:disabled { opacity: 0.3; cursor: default; }
+.subject-add { margin-top: 12px; font-size: 13px; }
+.subject-error { margin-top: 10px; font-size: 12px; color: var(--shu); text-align: center; }
+.entry-delete {
+  display: block;
+  margin: 16px auto 0;
+  background: none;
+  border: none;
+  color: var(--shu);
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-decoration: underline;
+  cursor: pointer;
+}

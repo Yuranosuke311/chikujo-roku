@@ -23,7 +23,8 @@ const Store = (() => {
     { min: 24000, name: "天下人" },
   ];
 
-  const SUBJECTS = [
+  // 初めの科目。本人が足したり名前を変えたりした後の科目は state.subjects にある
+  const DEFAULT_SUBJECTS = [
     { name: "国語", color: "#a63c2e" },
     { name: "数学", color: "#32485e" },
     { name: "英語", color: "#5a6b45" },
@@ -31,6 +32,16 @@ const Store = (() => {
     { name: "社会", color: "#6d4a68" },
     { name: "その他", color: "#4c453b" },
   ];
+  // 科目に選べる色（和紙に墨・朱の画面になじむ色）
+  const SUBJECT_COLORS = [
+    "#a63c2e", "#32485e", "#5a6b45", "#9c7c34", "#6d4a68",
+    "#4c453b", "#2f6f73", "#b3672b", "#7a3b52", "#5b6f8f",
+  ];
+  const NAME_MAX = 20;
+  const SUBJECT_NAME_MAX = 12;
+  const SUBJECTS_MAX = 12;
+  const MEMO_MAX = 500;
+  const FALLBACK_COLOR = "#4c453b";
 
   let state = null;
   let revision = 0;          // 記録が変わるたびに増える（送信中に変わったかを見分ける）
@@ -70,6 +81,9 @@ const Store = (() => {
     if (!state.currentCastle) state.currentCastle = "kokura";
     if (!state.completed) state.completed = [];
     if (state.tickets === undefined) state.tickets = 0;
+    if (!Array.isArray(state.subjects) || !state.subjects.length) {
+      state.subjects = DEFAULT_SUBJECTS.map((x) => ({ ...x }));
+    }
     recordVisualVersion(isNew);
     recordOpenDay();
     return state;
@@ -147,6 +161,54 @@ const Store = (() => {
       totalMinutes: (st && st.totalMinutes) || 0,
       lastAt: last || null,
     };
+  }
+
+  /** 名乗りを改める。空なら何もしない（戻り値：改めたか） */
+  function setName(name) {
+    const v = String(name || "").trim().slice(0, NAME_MAX);
+    if (!v) return false;
+    state.name = v;
+    save();
+    return true;
+  }
+
+  function subjectColor(name) {
+    const s = state.subjects.find((x) => x.name === name);
+    return s ? s.color : FALLBACK_COLOR;
+  }
+
+  /**
+   * 科目を定め直す。list は [{ name, color, from }]。from は編む前の名前（足した科目は空）。
+   * 名前を変えた科目は、これまでの記録の科目名も変える。消した科目の記録はそのまま残す。
+   * 戻り値：問題があればその説明、なければ null（そのときだけ保存する）
+   */
+  function setSubjects(list) {
+    const next = list.map((x) => ({
+      name: String(x.name || "").trim(),
+      color: SUBJECT_COLORS.includes(x.color) ? x.color : FALLBACK_COLOR,
+      from: x.from || "",
+    }));
+    if (!next.length) return "科目を一つは残されよ";
+    if (next.length > SUBJECTS_MAX) return `科目は${SUBJECTS_MAX}までとする`;
+    if (next.some((x) => !x.name)) return "名のない科目がある";
+    if (next.some((x) => x.name.length > SUBJECT_NAME_MAX)) return `科目の名は${SUBJECT_NAME_MAX}字までとする`;
+    if (new Set(next.map((x) => x.name)).size !== next.length) return "同じ名の科目が二つある";
+    const renames = new Map(next.filter((x) => x.from && x.from !== x.name).map((x) => [x.from, x.name]));
+    for (const s of state.sessions) {
+      if (renames.has(s.subject)) s.subject = renames.get(s.subject);
+    }
+    state.subjects = next.map(({ name, color }) => ({ name, color }));
+    save();
+    return null;
+  }
+
+  /** 日誌の記録の科目・覚え書きを直す（時間と石高は変えない） */
+  function updateSession(id, subject, memo) {
+    const s = state.sessions.find((x) => x.id === id);
+    if (!s) return;
+    s.subject = String(subject || "").trim() || s.subject;
+    s.memo = String(memo || "").trim().slice(0, MEMO_MAX);
+    save();
   }
 
   /** 生誕の日を定める（"MM-DD" か空文字） */
@@ -344,9 +406,11 @@ const Store = (() => {
 
   return {
     load, save, onSave, replaceState, clearLocal, isEmpty, summarize, setBirthday,
+    setName, setSubjects, subjectColor, updateSession,
     get state() { return state; },
     get revision() { return revision; },
-    TITLES, SUBJECTS, KOKU_PER_MIN,
+    get subjects() { return state.subjects; },
+    TITLES, DEFAULT_SUBJECTS, SUBJECT_COLORS, KOKU_PER_MIN, NAME_MAX, SUBJECT_NAME_MAX, MEMO_MAX,
     dateKey, kokuFor, addSession, deleteSession, titleFor,
     stagesFor, progressOf, stageIndexFor, stageProgressFor, isComplete,
     minutesOn, sessionsOn, weekMinutes, streak, subjectTotals, visualCompare,

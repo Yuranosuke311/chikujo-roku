@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 <script>window.addEventListener("error", (e) => { window.__lastError = e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno; });</script>
 </head>
 <body>
@@ -191,6 +191,16 @@
       <p id="account-note" class="account-note"></p>
     </div>
     <p class="account-privacy"><a href="privacy.html">記録の扱い（プライバシーポリシー）</a></p>
+    <h3 class="section-title">名乗り</h3>
+    <div class="name-row">
+      <input type="text" id="set-name" class="name-input" maxlength="20" aria-label="名前">
+      <button id="name-save" class="btn btn-small">改める</button>
+    </div>
+    <p class="account-note">本丸の上に「〜殿」と出る名</p>
+    <h3 class="section-title">日誌の科目</h3>
+    <div class="subject-preview" id="subject-preview"></div>
+    <div class="subject-preview-btns"><button id="subject-edit-btn" class="btn btn-small">科目を編む</button></div>
+    <p class="account-note">出陣のあとに選ぶ科目。足す・名を変える・色・並び・消すができる</p>
     <h3 class="section-title">生誕の日</h3>
     <div class="bday-row">
       <select id="set-bmonth" class="bday-select" aria-label="生まれた月"></select><span>月</span>
@@ -259,6 +269,37 @@
   </div>
 </div>
 
+<!-- 科目を編む -->
+<div id="subject-modal" class="modal hidden">
+  <div class="modal-card">
+    <p class="modal-title">科目を編む</p>
+    <p class="modal-sub">色の丸を押すと色が変わる。名を変えると、これまでの記録の科目名も変わる。消した科目の記録は残る</p>
+    <div id="subject-rows" class="subject-rows"></div>
+    <button id="subject-add" class="btn btn-ghost btn-wide subject-add">＋ 科目を足す</button>
+    <p id="subject-error" class="subject-error hidden"></p>
+    <div class="modal-btns">
+      <button id="subject-cancel" class="btn btn-ghost">やめる</button>
+      <button id="subject-save" class="btn btn-primary">定める</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日誌の記録を直す -->
+<div id="entry-modal" class="modal hidden">
+  <div class="modal-card">
+    <p class="modal-title">記録を直す</p>
+    <p class="modal-sub" id="entry-info"></p>
+    <p class="modal-q">何に励んだか</p>
+    <div class="subject-chips" id="entry-chips"></div>
+    <textarea id="entry-memo" class="memo-input" rows="3" maxlength="500" placeholder="内容を記す"></textarea>
+    <div class="modal-btns">
+      <button id="entry-cancel" class="btn btn-ghost">やめる</button>
+      <button id="entry-save" class="btn btn-primary">改める</button>
+    </div>
+    <button id="entry-delete" class="entry-delete">この記録を消す（石高も戻る）</button>
+  </div>
+</div>
+
 <!-- 巡見の結果 -->
 <div id="gacha-modal" class="modal hidden">
   <div class="modal-card gacha-card" id="gacha-card">
@@ -286,17 +327,17 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/three-boot.js?v=8"></script>
-<script src="js/cloud-config.js?v=8"></script>
-<script type="module" src="js/cloud.js?v=8"></script>
-<script src="js/japan-map.js?v=8"></script>
-<script src="js/castles-data.js?v=8"></script>
-<script src="js/store.js?v=8"></script>
-<script src="js/castle-parts.js?v=8"></script>
-<script src="js/castle.js?v=8"></script>
-<script src="js/timer.js?v=8"></script>
-<script src="js/diary.js?v=8"></script>
-<script src="js/gacha.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script type="module" src="js/three-boot.js?v=9"></script>
+<script src="js/cloud-config.js?v=9"></script>
+<script type="module" src="js/cloud.js?v=9"></script>
+<script src="js/japan-map.js?v=9"></script>
+<script src="js/castles-data.js?v=9"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/castle-parts.js?v=9"></script>
+<script src="js/castle.js?v=9"></script>
+<script src="js/timer.js?v=9"></script>
+<script src="js/diary.js?v=9"></script>
+<script src="js/gacha.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>
