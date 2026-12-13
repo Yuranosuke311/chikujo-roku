@@ -822,6 +822,8 @@ body::before {
 .account-box { border: 1px solid var(--line); padding: 14px; margin: 0 20px 20px; }
 #tab-senseki > .bday-row { padding: 0 20px; }
 #tab-senseki > .account-note { padding: 0 20px 28px; }
+.account-privacy { margin: -8px 20px 24px; font-size: 12px; }
+.account-privacy a { color: var(--sumi-3); }
 .account-status { font-size: 13px; line-height: 1.8; word-break: break-all; }
 .account-error { font-size: 12px; color: var(--shu); margin-top: 6px; word-break: break-all; }
 .account-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

@@ -21,6 +21,11 @@
 2. **Google Auth Platform**（旧「OAuth 同意画面」）を開き、次を設定する。
    - アプリ名（例：築城録）とサポートメールを入れる。
    - 対象は **外部（External）** にする。
+   - **ブランディング** で次を入れる（本番にするのに必須）。
+     - ホームページ：`https://<GitHubユーザー名>.github.io/chikujo-roku/`
+     - プライバシーポリシー：`https://<GitHubユーザー名>.github.io/chikujo-roku/privacy.html`（このリポジトリの [privacy.html](../privacy.html)）
+     - 承認済みドメイン：`<プロジェクトID>.supabase.co` と `<GitHubユーザー名>.github.io`
+     - ロゴは入れない。入れると Google の審査が必要になる。
    - 公開ステータスを **本番（In production）** にする。
      - テスト中のままだと、登録したテストユーザーしかログインできない。
      - 使うのはメール・プロフィールだけ（機密性の低いスコープ）なので、Google の審査は要らない。

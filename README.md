@@ -85,6 +85,7 @@
 - ログアウトすると、この端末の記録は消える（共用の端末に残さないため。預けた記録は残る）
 - 設定は [docs/cloud-setup.md](docs/cloud-setup.md)。`js/cloud-config.js` が空なら、端末内保存だけで動く
 - 効果測定の集計は [supabase/measure.sql](supabase/measure.sql)（登録者数、登録7日以内の修練、直近28日の修練日数）
+- 扱う情報と使い道は [privacy.html](privacy.html)（プライバシーポリシー。Google の OAuth 同意画面に URL を登録する）
 
 名前は初回起動時に本人が入力する（「拝命の儀」画面）。
 
