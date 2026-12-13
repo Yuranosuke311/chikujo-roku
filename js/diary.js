@@ -106,6 +106,30 @@ const Diary = (() => {
         <span class="title-step-req">${t.min > 0 ? `${Math.round(t.min / 60)}時間〜` : "はじまり"}</span>
       </div>`;
     }).join("");
+
+    renderVisualCompare();
+  }
+
+  /** 城の描き替え（見た目の版の切り替え）前後で、修練した日数を比べる */
+  function renderVisualCompare() {
+    const box = document.getElementById("visual-compare-box");
+    const c = Store.visualCompare();
+    box.classList.toggle("hidden", !c);
+    if (!c) return;
+    const [, m, d] = c.since.split("-").map(Number);
+    // 週あたりの日数は、7日以上たってから出す（1日目に「週7日」と出るのを避ける）
+    const perWeek = (n) => (c.span >= 7 ? `週 ${((n / c.span) * 7).toFixed(1)}日` : "");
+    const row = (label, n) => `
+      <div class="vc-row">
+        <span class="vc-label">${label}</span>
+        <span class="vc-days">${c.span}日のうち <b>${n}</b>日</span>
+        <span class="vc-week">${perWeek(n)}</span>
+      </div>`;
+    document.getElementById("visual-compare").innerHTML = `
+      <p class="vc-note">第${c.version}版（${m}月${d}日より）の前後で、修練した日を同じ日数ずつ比べる</p>
+      ${row("描き替え後", c.after)}
+      ${row("描き替え前", c.before)}
+      <p class="vc-note">描き替え後に開いた日 ${c.openedAfter}日（うち修練した日 ${c.after}日）</p>`;
   }
 
   return { renderDiary, renderStats };

@@ -378,6 +378,21 @@ body::before {
 .title-step-name { font-family: var(--serif); font-size: 15px; font-weight: 600; letter-spacing: 0.2em; flex: 1; }
 .title-step-req { font-size: 11px; font-variant-numeric: tabular-nums; }
 
+.visual-compare { padding: 0 20px 24px; }
+.vc-note { font-size: 11px; color: var(--sumi-3); line-height: 1.7; margin-bottom: 8px; }
+.vc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.vc-label { font-family: var(--serif); font-size: 14px; font-weight: 600; letter-spacing: 0.15em; min-width: 6em; }
+.vc-days { flex: 1; font-size: 12px; color: var(--sumi-2); }
+.vc-days b { font-family: var(--serif); font-size: 18px; color: var(--sumi); }
+.vc-week { font-size: 12px; color: var(--shu); }
+
 /* ============ 下部ナビ ============ */
 .tabbar {
   position: fixed;

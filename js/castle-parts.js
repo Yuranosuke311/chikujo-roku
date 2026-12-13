@@ -1,16 +1,30 @@
 "use strict";
 
 /**
- * 城の部材ジェネレータ（テクスチャ・形状）
- * すべて手続き生成。外部アセットなし。
- * 質感の要：バンプマップ・環境反射・隅棟と鬼瓦・格子窓・魚形の鯱
+ * 城の部材ジェネレータ（素材・形状）
+ * 形はすべて手続き生成。素材は実写由来の PBR テクスチャ（Poly Haven, CC0）を
+ * 実寸基準の UV で貼る：色・法線・AO/粗さ（ORM 1枚に詰めたもの）の3枚1組。
  */
 const CastleParts = (() => {
   const texCache = new Map();
   let maxAniso = 1;
+  let manager = null;
 
-  function setup(renderer) {
+  const TEX_NAMES = ["roof", "planks", "plaster", "stone_kiri", "stone_nozura", "gravel", "grass"];
+
+  /**
+   * レンダラーと読み込み管理を受け取り、全テクスチャを先読みする。
+   * 城を切り替えたときに未読の石材があると、読み終わるまで黒く映るため。
+   * 全部の読み込み完了は manager.onLoad で分かる。
+   */
+  function setup(renderer, loadingManager) {
     maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    manager = loadingManager;
+    for (const n of TEX_NAMES) {
+      imageTex(`${n}_c.jpg`, true);
+      imageTex(`${n}_n.jpg`, false);
+      imageTex(`${n}_orm.jpg`, false);
+    }
   }
 
   function canvasTex(key, w, h, draw) {
@@ -19,336 +33,95 @@ const CastleParts = (() => {
     c.width = w; c.height = h;
     draw(c.getContext("2d"), w, h);
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
     texCache.set(key, t);
     return t;
   }
 
-  /** バンプ用（色空間変換なし） */
-  function bumpTex(key, w, h, draw) {
-    if (texCache.has(key)) return texCache.get(key);
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    draw(c.getContext("2d"), w, h);
-    const t = new THREE.CanvasTexture(c);
+  /** 画像テクスチャ（繰り返し・異方性つき）。srgb は色の画像だけ true */
+  function imageTex(file, srgb) {
+    if (texCache.has(file)) return texCache.get(file);
+    const t = new THREE.TextureLoader(manager || undefined).load(`assets/tex/${file}?v=6`);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = maxAniso;
-    texCache.set(key, t);
+    texCache.set(file, t);
     return t;
-  }
-
-  // ---------- テクスチャ ----------
-  /** 石をひとつ塗る（radial gradientで立体感） */
-  function fillStone(g, cx, cy, bw, bh, forBump, flat) {
-    const base = flat ? 128 + Math.floor(Math.random() * 18) : 100 + Math.floor(Math.random() * 60);
-    if (forBump) {
-      const grad = g.createRadialGradient(cx, cy, 4, cx, cy, Math.max(bw, bh) / 2);
-      grad.addColorStop(0, "#e8e8e8");
-      grad.addColorStop(flat ? 0.9 : 0.75, "#9a9a9a");
-      grad.addColorStop(1, "#222");
-      g.fillStyle = grad;
-    } else {
-      const grad = g.createRadialGradient(cx - bw * 0.18, cy - bh * 0.2, 4, cx, cy, Math.max(bw, bh) * 0.72);
-      const warm = Math.random() * 14 - 7;
-      grad.addColorStop(0, `rgb(${base + 26 + warm},${base + 18},${base + 4})`);
-      grad.addColorStop(0.72, `rgb(${base + warm},${base - 8},${base - 20})`);
-      grad.addColorStop(1, `rgb(${base - 42},${base - 48},${base - 54})`);
-      g.fillStyle = grad;
-    }
   }
 
   /**
-   * 石垣テクスチャ。積み方3様式を描き分ける。
-   * - nozura   野面積み：自然石そのまま。丸みと不揃いな目地
-   * - uchikomi 打込接：粗く整形した石。直線的だが不揃い、間詰石入り
-   * - kirikomi 切込接：精密に切った石。整然とした布積み、細い目地
-   * 石垣は外周が高さの10倍以上あるため縦長に描いて貼り付け時に補正する。
+   * PBR 素材ひとつ。name は assets/tex/{name}_c|_n|_orm.jpg。
+   * uvSize はテクスチャ1枚が覆う実寸 [横, 縦]（形状側が world UV をこれで割る）。
    */
-  function drawStones(g, w, h, forBump, style) {
-    g.fillStyle = forBump ? "#2a2a2a" : "#4a453e";
-    g.fillRect(0, 0, w, h);
-
-    if (style === "kirikomi") {
-      // 布積み（等間隔・半分ずらし・細い目地）
-      const rows = 4;
-      const rowH = h / rows;
-      const cols = 7;
-      const bw = w / cols;
-      for (let r = 0; r < rows; r++) {
-        const off = (r % 2) * bw * 0.5;
-        for (let c = -1; c < cols + 1; c++) {
-          const x = c * bw + off;
-          fillStone(g, x + bw / 2, r * rowH + rowH / 2, bw, rowH, forBump, true);
-          g.fillRect(x + 1.5, r * rowH + 1.5, bw - 3, rowH - 3);
-        }
-      }
-    } else {
-      const rough = style !== "uchikomi";
-      let y = 0;
-      while (y < h) {
-        const rowH = rough ? h * (0.30 + Math.random() * 0.16) : h * (0.24 + Math.random() * 0.09);
-        let x = -14;
-        while (x < w) {
-          const bw = rough ? w * (0.062 + Math.random() * 0.05) : w * (0.075 + Math.random() * 0.045);
-          fillStone(g, x + bw / 2, y + rowH / 2, bw, rowH, forBump, false);
-          g.beginPath();
-          const jig = rough ? 5 : 2;
-          const r = rough ? bw * 0.22 + Math.random() * bw * 0.1 : bw * 0.07;
-          const x0 = x + 3, y0 = y + 6, x1 = x + bw - 4, y1 = y + rowH - 8;
-          g.moveTo(x0 + r, y0 + (Math.random() * jig - jig / 2));
-          g.lineTo(x1 - r, y0 + (Math.random() * jig - jig / 2));
-          g.quadraticCurveTo(x1, y0, x1 + (Math.random() * jig - jig / 2), y0 + r);
-          g.lineTo(x1 + (Math.random() * jig - jig / 2), y1 - r);
-          g.quadraticCurveTo(x1, y1, x1 - r, y1 + (Math.random() * jig - jig / 2));
-          g.lineTo(x0 + r, y1 + (Math.random() * jig - jig / 2));
-          g.quadraticCurveTo(x0, y1, x0 - (Math.random() * jig - jig / 2), y1 - r);
-          g.lineTo(x0 - (Math.random() * jig - jig / 2), y0 + r);
-          g.quadraticCurveTo(x0, y0, x0 + r, y0);
-          g.closePath();
-          g.fill();
-          // 打込接は隙間に間詰石
-          if (!rough && !forBump && Math.random() < 0.5) {
-            g.fillStyle = `rgb(${90 + Math.random() * 40},${84 + Math.random() * 30},${70 + Math.random() * 25})`;
-            g.fillRect(x1 + 1, y0 + Math.random() * (rowH - 20), 5 + Math.random() * 6, 8 + Math.random() * 10);
-          }
-          x += bw + (rough ? 3 : 2);
-        }
-        y += rowH + (rough ? 3 : 2);
-      }
-    }
-
-    if (!forBump && style !== "kirikomi") {
-      // 苔と汚し（下部ほど濃く）
-      for (let i = 0; i < 500; i++) {
-        const py = h * (0.4 + Math.random() * 0.6);
-        g.fillStyle = `rgba(86,98,58,${0.05 + Math.random() * 0.10})`;
-        g.beginPath();
-        g.ellipse(Math.random() * w, py, 3 + Math.random() * 7, 2 + Math.random() * 4, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-      for (let i = 0; i < 1400; i++) {
-        g.fillStyle = `rgba(18,16,12,${Math.random() * 0.14})`;
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-    }
-    if (!forBump && style === "kirikomi") {
-      for (let i = 0; i < 700; i++) {
-        g.fillStyle = `rgba(20,18,14,${Math.random() * 0.08})`;
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-    }
+  function pbr(name, uvSize, opts) {
+    const orm = imageTex(`${name}_orm.jpg`, false);
+    const m = new THREE.MeshStandardMaterial(Object.assign({
+      map: imageTex(`${name}_c.jpg`, true),
+      normalMap: imageTex(`${name}_n.jpg`, false),
+      aoMap: orm,
+      roughnessMap: orm,
+      roughness: 1,
+      metalness: 0,
+    }, opts || {}));
+    m.userData.uvSize = uvSize;
+    return m;
   }
 
-  function stoneTexture(style) {
-    const t = canvasTex("stone-" + style, 1024, 1024, (g, w, h) => drawStones(g, w, h, false, style));
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2.5, 1);
-    return t;
-  }
-  function stoneBump(style) {
-    const t = bumpTex("stoneB-" + style, 512, 512, (g, w, h) => drawStones(g, w, h, true, style));
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2.5, 1);
-    return t;
-  }
-
-  /** 白漆喰。微かな塗りむらと下端の雨だれ */
-  function plasterTexture() {
-    return canvasTex("plaster", 512, 512, (g, w, h) => {
-      g.fillStyle = "#f2eee3";
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 5200; i++) {
-        const v = 224 + Math.floor(Math.random() * 26);
-        g.fillStyle = `rgba(${v},${v - 3},${v - 11},0.45)`;
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-      for (let x = 0; x < w; x += 6) {
-        g.fillStyle = `rgba(190,182,162,${Math.random() * 0.08})`;
-        g.fillRect(x, 0, 2, h);
-      }
-      for (let i = 0; i < 40; i++) {
-        const x = Math.random() * w;
-        g.fillStyle = "rgba(150,140,118,0.10)";
-        g.fillRect(x, h - 40 - Math.random() * 30, 2, 70);
-      }
-    });
-  }
-
-  /** 黒漆の下見板。板の重なりと艶むら */
-  function blackWoodTexture() {
-    return canvasTex("blackwood", 512, 512, (g, w, h) => {
-      g.fillStyle = "#191612";
-      g.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 26) {
-        g.fillStyle = "rgba(0,0,0,0.5)";
-        g.fillRect(0, y, w, 4);
-        g.fillStyle = "rgba(120,104,76,0.10)";
-        g.fillRect(0, y + 4, w, 2);
-        for (let x = 0; x < w; x += 3) {
-          g.fillStyle = `rgba(${60 + Math.random() * 40},${52 + Math.random() * 30},${36 + Math.random() * 20},${Math.random() * 0.08})`;
-          g.fillRect(x, y + 6, 2, 18);
-        }
-      }
-      for (let x = 0; x < w; x += 90 + Math.random() * 40) {
-        g.fillStyle = "rgba(0,0,0,0.35)";
-        g.fillRect(x, 0, 3, h);
-      }
-    });
-  }
-
-  /** 本瓦葺き：丸瓦の列＋軒丸瓦 */
-  function drawTiles(g, w, h, base, forBump) {
-    g.fillStyle = forBump ? "#555" : base;
-    g.fillRect(0, 0, w, h);
-    const rowH = 26;
-    for (let y = 0; y < h; y += rowH) {
-      if (!forBump) {
-        const grad = g.createLinearGradient(0, y, 0, y + rowH);
-        grad.addColorStop(0, "rgba(255,255,255,0.13)");
-        grad.addColorStop(0.55, "rgba(0,0,0,0)");
-        grad.addColorStop(1, "rgba(0,0,0,0.42)");
-        g.fillStyle = grad;
-        g.fillRect(0, y, w, rowH);
-      } else {
-        const grad = g.createLinearGradient(0, y, 0, y + rowH);
-        grad.addColorStop(0, "#888");
-        grad.addColorStop(1, "#333");
-        g.fillStyle = grad;
-        g.fillRect(0, y, w, rowH);
-      }
-      // 丸瓦（縦の畝）
-      for (let x = 0; x < w; x += 32) {
-        if (forBump) {
-          const gr = g.createLinearGradient(x, 0, x + 10, 0);
-          gr.addColorStop(0, "#333");
-          gr.addColorStop(0.5, "#ddd");
-          gr.addColorStop(1, "#333");
-          g.fillStyle = gr;
-        } else {
-          const gr = g.createLinearGradient(x, 0, x + 10, 0);
-          gr.addColorStop(0, "rgba(0,0,0,0.35)");
-          gr.addColorStop(0.5, "rgba(255,255,255,0.14)");
-          gr.addColorStop(1, "rgba(0,0,0,0.35)");
-          g.fillStyle = gr;
-        }
-        g.fillRect(x, y, 10, rowH);
-      }
-      // 瓦の継ぎ目
-      g.fillStyle = forBump ? "#222" : "rgba(8,10,12,0.55)";
-      g.fillRect(0, y + rowH - 2, w, 2);
-      // 軒丸瓦（各行下端の円）
-      for (let x = 5; x < w; x += 32) {
-        g.beginPath();
-        g.arc(x, y + rowH - 2, 4.6, 0, Math.PI * 2);
-        g.fillStyle = forBump ? "#ccc" : "rgba(210,214,220,0.30)";
-        g.fill();
-        if (!forBump) {
-          g.beginPath();
-          g.arc(x, y + rowH - 2, 2.4, 0, Math.PI * 2);
-          g.fillStyle = "rgba(30,33,38,0.7)";
-          g.fill();
-        }
-      }
-    }
-    if (!forBump) {
-      for (let i = 0; i < 1200; i++) {
-        g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-    }
-  }
-
-  function roofTexture(base) {
-    return canvasTex("roof-" + base, 512, 512, (g, w, h) => drawTiles(g, w, h, base, false));
-  }
-  function roofBump() {
-    return bumpTex("roofB", 512, 512, (g, w, h) => drawTiles(g, w, h, "#555", true));
-  }
-
+  // ---------- 小物のテクスチャ（描画） ----------
   /** 格子窓 */
   function latticeTexture() {
     return canvasTex("lattice", 64, 64, (g, w, h) => {
       g.fillStyle = "#15120e";
       g.fillRect(0, 0, w, h);
       for (let x = 6; x < w; x += 13) {
-        g.fillStyle = "#8d7b57";
+        g.fillStyle = "#6f5f43";
         g.fillRect(x, 3, 5, h - 6);
-        g.fillStyle = "rgba(255,255,255,0.18)";
+        g.fillStyle = "rgba(255,255,255,0.12)";
         g.fillRect(x, 3, 2, h - 6);
       }
-      g.strokeStyle = "#6e5f43";
+      g.strokeStyle = "#4e4230";
       g.lineWidth = 4;
       g.strokeRect(1, 1, w - 2, h - 2);
     });
   }
 
-  /** 鯱の鱗（バンプ） */
+  /** 鯱の鱗（バンプ・3D造形のフォールバック用） */
   function scaleBump() {
-    return bumpTex("scaleB", 128, 128, (g, w, h) => {
-      g.fillStyle = "#777";
-      g.fillRect(0, 0, w, h);
-      for (let y = 0; y < h + 10; y += 10) {
-        const off = (y / 10) % 2 === 0 ? 0 : 8;
-        for (let x = -8; x < w + 8; x += 16) {
-          const grad = g.createRadialGradient(x + off, y, 1, x + off, y, 9);
-          grad.addColorStop(0, "#e5e5e5");
-          grad.addColorStop(0.8, "#888");
-          grad.addColorStop(1, "#404040");
-          g.fillStyle = grad;
-          g.beginPath();
-          g.arc(x + off, y, 9, 0, Math.PI);
-          g.fill();
-        }
-      }
-    });
-  }
-
-  function grassTexture() {
-    return canvasTex("grass", 256, 256, (g, w, h) => {
-      g.fillStyle = "#5d6c44";
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 3400; i++) {
-        const v = Math.random();
-        g.fillStyle = v > 0.5 ? "rgba(70,84,48,0.5)" : "rgba(112,126,78,0.4)";
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2 + Math.random() * 3);
-      }
-    });
-  }
-
-  function skyTexture() {
-    return canvasTex("sky", 16, 256, (g, w, h) => {
-      const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, "#a9c3d9");
-      grad.addColorStop(0.55, "#d7d3c2");
-      grad.addColorStop(1, "#ecd9ba");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, w, h);
-    });
-  }
-
-  /** 環境マップ用の空（金属の映り込みに使う） */
-  function envTexture() {
-    if (texCache.has("env")) return texCache.get("env");
+    if (texCache.has("scaleB")) return texCache.get("scaleB");
     const c = document.createElement("canvas");
-    c.width = 256; c.height = 128;
+    c.width = c.height = 128;
     const g = c.getContext("2d");
-    const grad = g.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0, "#dceafc");
-    grad.addColorStop(0.48, "#f4e8cd");
-    grad.addColorStop(0.55, "#c9bda2");
-    grad.addColorStop(1, "#55503f");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 128);
-    const sun = g.createRadialGradient(176, 30, 2, 176, 30, 34);
-    sun.addColorStop(0, "rgba(255,252,238,1)");
-    sun.addColorStop(0.25, "rgba(255,240,200,0.75)");
-    sun.addColorStop(1, "rgba(255,240,200,0)");
-    g.fillStyle = sun;
-    g.fillRect(0, 0, 256, 128);
+    g.fillStyle = "#777";
+    g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 138; y += 10) {
+      const off = (y / 10) % 2 === 0 ? 0 : 8;
+      for (let x = -8; x < 136; x += 16) {
+        const grad = g.createRadialGradient(x + off, y, 1, x + off, y, 9);
+        grad.addColorStop(0, "#e5e5e5");
+        grad.addColorStop(0.8, "#888");
+        grad.addColorStop(1, "#404040");
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(x + off, y, 9, 0, Math.PI);
+        g.fill();
+      }
+    }
     const t = new THREE.CanvasTexture(c);
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    texCache.set("env", t);
+    texCache.set("scaleB", t);
     return t;
+  }
+
+  /** 砂埃・花びらの粒 */
+  function softSprite(key, color) {
+    return canvasTex(key, 64, 64, (g) => {
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      grad.addColorStop(0, color(0.9));
+      grad.addColorStop(0.5, color(0.45));
+      grad.addColorStop(1, color(0));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    });
   }
 
   function petalSprite() {
@@ -360,202 +133,544 @@ const CastleParts = (() => {
     });
   }
 
-  // ---------- 素材一式 ----------
-  function materialsFor(def) {
-    const white = def.wall === "white";
-    const wallMap = white ? plasterTexture() : blackWoodTexture();
-    const masonry = def.masonry || "nozura";
-    // 外周石垣（長い壁）用：石が伸びないよう横に細かく繰り返す
-    const wallStoneMap = stoneTexture(masonry).clone();
-    wallStoneMap.needsUpdate = true;
-    wallStoneMap.repeat.set(1.6, 0.55);
-    const wallStoneBump = stoneBump(masonry).clone();
-    wallStoneBump.needsUpdate = true;
-    wallStoneBump.repeat.set(1.6, 0.55);
-    const M = {
-      stone: new THREE.MeshStandardMaterial({
-        map: stoneTexture(masonry), bumpMap: stoneBump(masonry), bumpScale: 0.05,
-        roughness: 0.92, envMapIntensity: 0.25,
-      }),
-      stoneWall: new THREE.MeshStandardMaterial({
-        map: wallStoneMap, bumpMap: wallStoneBump, bumpScale: 0.05,
-        roughness: 0.92, envMapIntensity: 0.25,
-      }),
-      water: new THREE.MeshStandardMaterial({
-        color: 0x33565f, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.45,
-      }),
-      dryMoat: new THREE.MeshStandardMaterial({ color: 0x77664a, roughness: 1 }),
-      wall: new THREE.MeshStandardMaterial({
-        map: wallMap, roughness: white ? 0.85 : 0.55,
-        envMapIntensity: white ? 0.25 : 0.5,
-      }),
-      wallWhite: new THREE.MeshStandardMaterial({
-        map: plasterTexture(), roughness: 0.85, envMapIntensity: 0.25,
-      }),
-      wood: new THREE.MeshStandardMaterial({ color: 0x33291f, roughness: 0.85, envMapIntensity: 0.2 }),
-      roof: new THREE.MeshStandardMaterial({
-        map: roofTexture(def.roofColor), bumpMap: roofBump(), bumpScale: 0.035,
-        roughness: 0.58, metalness: 0.12, envMapIntensity: 0.5,
-      }),
-      eave: white
-        ? new THREE.MeshStandardMaterial({ color: 0xe4ddc9, roughness: 0.9, envMapIntensity: 0.2 })
-        : new THREE.MeshStandardMaterial({ color: 0x1d1a16, roughness: 0.8, envMapIntensity: 0.3 }),
-      dark: new THREE.MeshStandardMaterial({ color: 0x24211d, roughness: 0.75, envMapIntensity: 0.35 }),
-      window: new THREE.MeshStandardMaterial({ map: latticeTexture(), roughness: 0.8 }),
-      gold: new THREE.MeshStandardMaterial({
-        color: 0xcf9a2f, roughness: 0.3, metalness: 0.92, envMapIntensity: 1.0,
-      }),
-      goldScale: new THREE.MeshStandardMaterial({
-        color: 0xcf9a2f, roughness: 0.34, metalness: 0.92,
-        bumpMap: scaleBump(), bumpScale: 0.012, envMapIntensity: 1.0,
-      }),
-      rail: new THREE.MeshStandardMaterial({ color: 0x7e3324, roughness: 0.6, envMapIntensity: 0.4 }),
-      trunk: new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 }),
-      sakura: new THREE.MeshStandardMaterial({ color: 0xd79cb2, roughness: 0.95, envMapIntensity: 0.15 }),
-      plaza: new THREE.MeshStandardMaterial({ color: 0x99907c, roughness: 1 }),
-    };
-    return M;
+  /** 桜の花房（透明な地に小さな五弁花を密に描く。板に貼って枝先に重ねる） */
+  function blossomTexture() {
+    const t = canvasTex("blossom", 256, 256, (g, w, h) => {
+      const rnd = mulberry(7);
+      const petals = (x, y, r, col) => {
+        g.fillStyle = col;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + x;
+          g.beginPath();
+          g.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.36, a, 0, Math.PI * 2);
+          g.fill();
+        }
+      };
+      for (let i = 0; i < 420; i++) {
+        // 中心ほど密、外ほど疎にして房の輪郭を不揃いにする
+        const a = rnd() * Math.PI * 2, d = Math.pow(rnd(), 0.7) * w * 0.47;
+        const x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.85;
+        if (rnd() < d / (w * 0.6)) continue;
+        const shade = rnd();
+        const col = shade < 0.15 ? "#c98aa0" : shade < 0.5 ? "#eebfcd" : shade < 0.85 ? "#f6dbe3" : "#fbf0f2";
+        petals(x, y, 5 + rnd() * 5, col);
+        if (rnd() < 0.3) { g.fillStyle = "#b5546f"; g.fillRect(x - 1, y - 1, 2, 2); }
+      }
+    });
+    return t;
   }
 
-  // ---------- 形状 ----------
-  function squareLathe(profile, mat) {
-    const pts = profile.map((p) => new THREE.Vector2(p.r * Math.SQRT2, p.y));
-    const geo = new THREE.LatheGeometry(pts, 4);
-    const m = new THREE.Mesh(geo, mat);
-    m.rotation.y = Math.PI / 4;
-    m.castShadow = true;
-    m.receiveShadow = true;
+  /** 再現性のある乱数（同じ桜が毎回同じ形になるように） */
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function dustSprite() {
+    return softSprite("dust", (a) => `rgba(205,192,168,${a * 0.6})`);
+  }
+
+  // ---------- 素材一式 ----------
+  /**
+   * 石垣の積み方ごとの素材と、テクスチャ1枚の実寸。
+   * 野面積みは自然石の小ぶりな石、打込接・切込接は加工石。切込接は目地が細かく見えるよう大きめに貼る。
+   */
+  const STONE = {
+    nozura: { tex: "stone_nozura", uv: [3.2, 3.2] },
+    uchikomi: { tex: "stone_kiri", uv: [2.6, 2.6] },
+    kirikomi: { tex: "stone_kiri", uv: [3.4, 3.4] },
+  };
+
+  /** 縁がぼけて透ける草地（半径 r の円盤用。UV は円盤全体で 0〜1） */
+  function groundMaterial(r) {
+    const TILE = 14; // テクスチャ1枚が覆う実寸（小さいと繰り返しが目立つ）
+    const m = pbr("grass", [TILE, TILE], { color: 0x86c070, transparent: true });
+    for (const key of ["map", "normalMap", "aoMap"]) {
+      // 地面だけ繰り返し回数が違うので、共有テクスチャを複製して設定する
+      m[key] = m[key].clone();
+      m[key].repeat.set((r * 2) / TILE, (r * 2) / TILE);
+    }
+    m.roughnessMap = m.aoMap;
+    m.alphaMap = canvasTex("groundFade", 256, 256, (g, w, h) => {
+      const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      grad.addColorStop(0, "#fff");
+      grad.addColorStop(0.5, "#fff");
+      grad.addColorStop(0.97, "#000");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+    });
+    m.alphaMap.colorSpace = THREE.NoColorSpace;
+    m.depthWrite = false;
     return m;
   }
 
-  function frustum(wBottom, wTop, h, mat) {
-    return squareLathe([{ r: wBottom / 2, y: 0 }, { r: wTop / 2, y: h }], mat);
+  function materialsFor(def) {
+    const white = def.wall === "white";
+    const masonry = STONE[def.masonry] ? def.masonry : "nozura";
+    // 漆喰は空の青を拾って灰青に見えやすいので、ほんの少し暖色に寄せる
+    const plaster = () => pbr("plaster", [2.4, 2.4], { color: 0xfff6ea, normalScale: new THREE.Vector2(0.6, 0.6) });
+    const planks = (color) => pbr("planks", [1.8, 1.8], { color });
+    // 黒漆の下見板：真っ黒にすると木目も陰影も消えるので、暗い焦茶にとどめる
+    const blackBoard = () => { const m = planks(0x7a7068); m.roughness = 0.75; return m; };
+    const M = {
+      stone: pbr(STONE[masonry].tex, STONE[masonry].uv),
+      // 堀の水：深い緑で、空と木立を鈍く映す
+      water: new THREE.MeshStandardMaterial({ color: 0x1c2a24, roughness: 0.06, metalness: 0.0 }),
+      dryMoat: pbr("gravel", [3, 3], { color: 0x9a8566 }),
+      wall: white ? plaster() : blackBoard(),
+      wallWhite: plaster(),
+      wood: planks(0x6a5038),
+      roof: pbr("roof", [ROOF_TILE, ROOF_TILE], { color: new THREE.Color(def.roofColor).multiplyScalar(1.6) }),
+      eave: white ? plaster() : blackBoard(),
+      dark: new THREE.MeshStandardMaterial({ color: 0x2c2d30, roughness: 0.7 }),
+      window: new THREE.MeshStandardMaterial({ map: latticeTexture(), roughness: 0.85 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.25, metalness: 1.0 }),
+      goldScale: new THREE.MeshStandardMaterial({
+        color: 0xd9a441, roughness: 0.3, metalness: 1.0, bumpMap: scaleBump(), bumpScale: 0.6,
+      }),
+      rail: new THREE.MeshStandardMaterial({ color: 0x7e3324, roughness: 0.6 }),
+      trunk: planks(0x4a3d34),
+      sakura: new THREE.MeshStandardMaterial({
+        map: blossomTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9,
+      }),
+      plaza: pbr("gravel", [3, 3], { color: 0xa39783 }),
+    };
+    // 花房の板は AO の深度に入ると四角い陰が出るので、AO の計算から外す
+    M.sakura.userData.noAO = true;
+    return M;
   }
 
-  function curvedFrustum(wBottom, wTop, h, mat, curve, steps) {
-    const n = steps || 7;
-    const prof = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const r = wTop / 2 + (wBottom / 2 - wTop / 2) * Math.pow(1 - t, curve);
-      prof.push({ r, y: t * h });
-    }
-    return squareLathe(prof, mat);
+  // ---------- 形状ヘルパ ----------
+  /** 頂点を積んで BufferGeometry にする小さな組み立て器 */
+  function geoBuilder() {
+    const pos = [], uv = [], idx = [];
+    return {
+      v(x, y, z, u, w) {
+        pos.push(x, y, z);
+        uv.push(u, w);
+        return pos.length / 3 - 1;
+      },
+      /** rows[r][c]：r は上（奥）へ、c は外から見て右へ進む頂点番号の格子。外向きに面を張る */
+      grid(rows) {
+        for (let r = 0; r + 1 < rows.length; r++) {
+          for (let c = 0; c + 1 < rows[r].length; c++) {
+            const a = rows[r][c], b = rows[r][c + 1], d = rows[r + 1][c + 1], e = rows[r + 1][c];
+            idx.push(a, b, d, a, d, e);
+          }
+        }
+      },
+      build() {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      },
+    };
   }
 
-  /** 隅棟（四隅の降り棟）と鬼瓦 */
-  function addHips(group, wBottom, wTop, h, MAT) {
-    const rb = wBottom / 2, rt = wTop / 2;
-    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
-      const B = new THREE.Vector3(sx * rb, 0.10, sz * rb);
-      const T = new THREE.Vector3(sx * (rt + 0.12), h + 0.02, sz * (rt + 0.12));
-      const len = B.distanceTo(T);
-      const hip = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, len), MAT.dark);
-      hip.position.copy(B).lerp(T, 0.5);
-      hip.lookAt(T);
-      hip.castShadow = true;
-      group.add(hip);
-      const oni = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.16), MAT.dark);
-      oni.position.copy(B).add(new THREE.Vector3(0, 0.05, 0));
-      oni.lookAt(T);
-      group.add(oni);
-    });
+  /** 面 k（0:+z 1:+x 2:-z 3:-x）の局所座標（along=外から見て右、out=外向き）を世界の x,z へ */
+  function sideXZ(k, along, out) {
+    if (k === 0) return [along, out];
+    if (k === 1) return [out, -along];
+    if (k === 2) return [-along, -out];
+    return [-out, along];
   }
 
-  /** 反りのある屋根＋軒裏＋隅棟 */
-  function makeRoof(overW, topW, h, MAT) {
-    const g = new THREE.Group();
-    g.add(curvedFrustum(overW, topW, h, MAT.roof, 1.45, 8));
-    const eave = frustum(overW * 0.99, overW * 0.985, 0.14, MAT.eave);
-    eave.position.y = 0.0;
-    g.add(eave);
-    addHips(g, overW, topW, h, MAT);
+  const SIDE_ROT = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+
+  function shadowed(mesh) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** ShapeGeometry の UV（形状の座標そのもの）を縮めて、テクスチャを実寸に合わせる */
+  function shapeGeo(pts, uvScale) {
+    const s = new THREE.Shape();
+    pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
+    s.closePath();
+    const g = new THREE.ShapeGeometry(s);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
     return g;
   }
 
-  /** 大屋根（最上部）＋大棟＋鬼瓦 */
-  function makeTopRoof(overW, h, MAT) {
+  function extrudeGeo(pts, depth) {
+    const s = new THREE.Shape();
+    pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  }
+
+  /** 上下で幅の違う角柱（壁・床・塀）。実寸 UV なので素材の模様が伸びない */
+  function frustum(wBottom, wTop, h, mat) {
+    return worldBlock(wTop, wTop, h, (wBottom - wTop) / 2, 1, mat);
+  }
+
+  // ---------- 石垣 ----------
+  /** 石垣の反り（data の curve）を扇の勾配の指数へ。1.0 でもはっきり裾が開く */
+  function fanCurve(curve) {
+    return 1.5 + ((curve || 1) - 1) * 2;
+  }
+
+  /**
+   * 角柱の塊。天端が wx×wz、下へ行くほど最大 batter だけ裾が広がる。
+   * 指数 curve>1 で上ほど立ち、下ほど寝る（石垣の扇の勾配）。原点は底面の中心。
+   * UV は実寸基準（material.userData.uvSize）なので、どの大きさでも模様の寸法が揃う。
+   * cap=true で天端も張る（砂利敷きの広場や塀の上面）。
+   */
+  function worldBlock(wx, wz, h, batter, curve, mat, cap) {
+    const [tw, th] = mat.userData.uvSize || [2, 2];
+    const N = batter > 0 && curve !== 1 ? 12 : 1;
+    const B = geoBuilder();
+    for (let k = 0; k < 4; k++) {
+      const along0 = (k % 2 === 0 ? wx : wz) / 2;
+      const out0 = (k % 2 === 0 ? wz : wx) / 2;
+      const rows = [];
+      let len = 0, prevB = batter;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const b = batter * Math.pow(1 - t, curve);
+        if (i > 0) len += Math.hypot(prevB - b, h / N);
+        prevB = b;
+        const a = along0 + b;
+        const row = [];
+        [-a, a].forEach((al) => {
+          const [x, z] = sideXZ(k, al, out0 + b);
+          row.push(B.v(x, t * h, z, (al + k * 3.1) / tw, len / th));
+        });
+        rows.push(row);
+      }
+      B.grid(rows);
+    }
+    if (cap) {
+      const row = (z) => [-wx / 2, wx / 2].map((x) => B.v(x, h, z, x / tw, -z / th));
+      B.grid([row(wz / 2), row(-wz / 2)]);
+    }
+    return shadowed(new THREE.Mesh(B.build(), mat));
+  }
+
+  /** 石垣（扇の勾配つき） */
+  function stoneBlock(wx, wz, h, batter, curve, mat) {
+    return worldBlock(wx, wz, h, batter, curve, mat, true);
+  }
+
+  // ---------- 屋根 ----------
+  /**
+   * 反り屋根の形。軒の半幅 R から大棟（x 方向の半長 G・z 方向の半幅 rz）まで、
+   * 上ほど急になる曲面で葺く。軒先は隅ほど持ち上がり（隅反り）外へ張り出す。
+   * gable=true なら入母屋：±x 面は v0 で止まり、その上は妻（破風）になる。
+   * v は軒(0)→棟(1) の媒介変数。±z 面と ±x 面が隅で同じ点を共有するように組む。
+   */
+  function roofForm(R, G, rz, h, gable) {
+    const v0 = gable ? (R - G) / (R - rz) : 1;
+    const A = 0.45;            // 0 で直線、大きいほど軒先が寝て棟側が立つ
+    const lift = R * 0.055;    // 隅の反り上がり
+    const ext = 0.05;          // 隅の張り出し（比率）
+    return {
+      R, G, rz, h, v0,
+      y: (v) => h * ((1 - A) * v + A * v * v),
+      outZ: (v) => R + (rz - R) * v,
+      outX: (v) => (v < v0 ? R + (G - R) * (v / v0) : G),
+      warp(s, v) {
+        const e = Math.max(0, 1 - v / 0.42);
+        const k = (0.25 * s * s + 0.75 * s * s * s * s) * e * e;
+        return { dy: lift * k, sc: 1 + ext * k };
+      },
+    };
+  }
+
+  /** 屋根面上の点。k=面、s=-1..1（外から見て左→右）、v=軒→棟 */
+  function roofPoint(F, k, s, v) {
+    const zType = k % 2 === 0;
+    const alongHalf = zType ? F.outX(v) : F.outZ(v);
+    const out = zType ? F.outZ(v) : F.outX(v);
+    const w = F.warp(s, v);
+    const [x, z] = sideXZ(k, s * alongHalf * w.sc, out * w.sc);
+    return [x, F.y(v) + w.dy, z];
+  }
+
+  /** 面 k の v の刻み（軒先を細かく。入母屋の折れ目 v0 は必ず通る） */
+  function roofVs(F, k) {
+    const vs = [];
+    const n1 = 9;
+    for (let i = 0; i <= n1; i++) vs.push(F.v0 * Math.pow(i / n1, 1.25));
+    if (k % 2 === 0 && F.v0 < 1) {
+      for (let i = 1; i <= 4; i++) vs.push(F.v0 + (1 - F.v0) * (i / 4));
+    }
+    return vs;
+  }
+
+  const ROOF_TILE = 2.2; // 瓦テクスチャ1枚が覆う実寸
+  const ROOF_COLS = 20;
+
+  function roofSurfaceGeo(F) {
+    const B = geoBuilder();
+    for (let k = 0; k < 4; k++) {
+      const rows = [];
+      let len = 0, prev = null;
+      roofVs(F, k).forEach((v) => {
+        const mid = roofPoint(F, k, 0, v);
+        if (prev) len += Math.hypot(mid[0] - prev[0], mid[1] - prev[1], mid[2] - prev[2]);
+        prev = mid;
+        const alongHalf = k % 2 === 0 ? F.outX(v) : F.outZ(v);
+        const row = [];
+        for (let j = 0; j <= ROOF_COLS; j++) {
+          const s = -1 + (2 * j) / ROOF_COLS;
+          const p = roofPoint(F, k, s, v);
+          row.push(B.v(p[0], p[1], p[2], (s * alongHalf + k * 1.7) / ROOF_TILE, len / ROOF_TILE));
+        }
+        rows.push(row);
+      });
+      B.grid(rows);
+    }
+    return B.build();
+  }
+
+  /** 軒の厚み（鼻先の帯）と軒裏。軒裏は壁の上端 innerHalf / innerY へ向かって上がる */
+  function eaveGeo(F, t, innerHalf, innerY) {
+    const B = geoBuilder();
+    for (let k = 0; k < 4; k++) {
+      const top = [], bot = [], inner = [], under = [];
+      for (let j = 0; j <= ROOF_COLS; j++) {
+        const s = -1 + (2 * j) / ROOF_COLS;
+        const p = roofPoint(F, k, s, 0);
+        top.push(B.v(p[0], p[1], p[2], s, 1));
+        bot.push(B.v(p[0], p[1] - t, p[2], s, 0));
+        const [x, z] = sideXZ(k, s * innerHalf, innerHalf);
+        inner.push(B.v(x, innerY, z, s, 0));
+        under.push(B.v(p[0], p[1] - t, p[2], s, 1));
+      }
+      B.grid([bot, top]);
+      B.grid([inner, under]);
+    }
+    return B.build();
+  }
+
+  /** 隅棟：軒の隅から反りに沿って登る棟と、先端の鬼瓦 */
+  function addHips(group, F, MAT) {
+    const r = Math.min(0.11, 0.05 + F.R * 0.007);
+    for (let k = 0; k < 4; k++) {
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const v = -0.025 + (F.v0 + 0.025) * (i / 10);
+        const p = roofPoint(F, k, 1, v);
+        pts.push(new THREE.Vector3(p[0], p[1] + r * 0.6, p[2]));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const hip = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, r, 5, false), MAT.dark);
+      hip.castShadow = true;
+      group.add(hip);
+      const oni = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, r * 3.2, r * 1.6), MAT.dark);
+      oni.position.copy(pts[0]).add(new THREE.Vector3(0, r * 0.8, 0));
+      oni.lookAt(pts[2].clone().setY(oni.position.y));
+      group.add(oni);
+    }
+  }
+
+  function roofMeshes(F, MAT, wallW) {
     const g = new THREE.Group();
-    g.add(curvedFrustum(overW, 0.9, h, MAT.roof, 1.5, 9));
-    const eave = frustum(overW * 0.99, overW * 0.985, 0.14, MAT.eave);
+    g.add(shadowed(new THREE.Mesh(roofSurfaceGeo(F), MAT.roof)));
+    const t = 0.12 + F.R * 0.012;
+    const eave = shadowed(new THREE.Mesh(eaveGeo(F, t, wallW * 0.483, 0.1), MAT.eave));
     g.add(eave);
-    addHips(g, overW, 0.9, h, MAT);
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, 0.6), MAT.dark);
-    ridge.position.y = h + 0.07;
+    addHips(g, F, MAT);
+    g.userData.form = F;
+    return g;
+  }
+
+  /**
+   * 各重の屋根（寄棟。上端は上の重の壁に隠れる）
+   * overW: 軒の出を含む幅, topW: 上端の幅, wallW: その重の壁幅（軒裏の付け根）
+   */
+  function makeRoof(overW, topW, h, MAT, wallW) {
+    const F = roofForm(overW / 2, topW / 2, topW / 2, h, false);
+    const g = roofMeshes(F, MAT, wallW || overW * 0.8);
+    // 上の重がまだ無い段階でも中が覗かないよう天端を塞ぐ
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(topW, topW), MAT.dark);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.y = h - 0.01;
+    g.add(cap);
+    g.userData.innerOut = topW / 2 / 1.04 - 0.4;
+    return g;
+  }
+
+  /** 入母屋の妻：漆喰の三角面、破風板、懸魚 */
+  function addGables(group, F, MAT) {
+    const n = 8;
+    const edge = [];
+    for (let i = 0; i <= n; i++) {
+      const v = F.v0 + (1 - F.v0) * (i / n);
+      edge.push([F.outZ(v), F.y(v)]);
+    }
+    const outline = (dy) => [
+      ...edge.map(([z, y]) => [-z, y + dy]),
+      ...edge.slice().reverse().map(([z, y]) => [z, y + dy]),
+    ];
+    const bw = 0.12 + F.R * 0.025;
+    const plateGeo = shapeGeo(outline(0), 1 / MAT.wall.userData.uvSize[0]);
+    const bargeGeo = extrudeGeo([...outline(0.04), ...outline(-bw).reverse()], 0.16);
+    [1, -1].forEach((side) => {
+      const plate = new THREE.Mesh(plateGeo, MAT.wall);
+      plate.rotation.y = side * Math.PI / 2;
+      plate.position.x = side * (F.G - 0.03);
+      plate.castShadow = true;
+      plate.receiveShadow = true;
+      group.add(plate);
+      const barge = new THREE.Mesh(bargeGeo, MAT.eave);
+      barge.rotation.y = side * Math.PI / 2;
+      barge.position.x = side * (F.G - 0.04);
+      barge.castShadow = true;
+      group.add(barge);
+      const gegyo = new THREE.Mesh(new THREE.BoxGeometry(0.06, bw * 2.2, bw * 1.8), MAT.gold);
+      gegyo.position.set(side * (F.G + 0.14), F.h - bw * 2.1, 0);
+      group.add(gegyo);
+    });
+  }
+
+  /** 最上重などの大屋根（入母屋）＋大棟＋鬼瓦。userData.ridgeHalf に大棟の半長 */
+  function makeTopRoof(overW, h, MAT, wallW) {
+    const R = overW / 2;
+    const G = R * 0.37;
+    const F = roofForm(R, G, 0.12, h, true);
+    const g = roofMeshes(F, MAT, wallW || overW * 0.8);
+    addGables(g, F, MAT);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(2 * G + 0.3, 0.28, 0.5), MAT.dark);
+    ridge.position.y = h + 0.06;
     ridge.castShadow = true;
     g.add(ridge);
     [1, -1].forEach((s) => {
-      const oni = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.5), MAT.dark);
-      oni.position.set(s * 0.95, h + 0.1, 0);
+      const oni = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.38, 0.56), MAT.dark);
+      oni.position.set(s * (G + 0.12), h + 0.12, 0);
       g.add(oni);
     });
+    g.userData.ridgeHalf = G;
+    g.userData.innerOut = F.rz + 0.3;
     return g;
   }
 
-  /** 千鳥破風 */
-  function makeChidori(w, h, MAT) {
+  // ---------- 破風 ----------
+  /** 破風の輪郭 [x,y]。千鳥破風は直線の山形、唐破風は中央が膨らみ裾が反る弓形 */
+  function hafuProfile(kind, hw, H, oh) {
+    const X = hw + oh;
+    if (kind !== "kara") return [[-X, -H * oh / hw], [0, H], [X, -H * oh / hw]];
+    const pts = [];
+    const n = 24;
+    for (let i = 0; i <= n; i++) {
+      const x = -X + (2 * X * i) / n;
+      const s = Math.abs(x) / hw;
+      const y = s <= 1 ? H * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * s), 1.25) : -(s - 1) * hw * 0.1;
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+
+  /** 破風の屋根板：輪郭を奥へ掃引する（上面は瓦、下面は軒裏） */
+  function hafuSlab(pts, zFront, zBack, thick, MAT, sharpApex) {
+    const top = geoBuilder(), bottom = geoBuilder();
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) {
+      cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    }
+    const half = cum[cum.length - 1] / 2;
+    const segs = sharpApex ? [[0, 1], [1, 2]] : [[0, pts.length - 1]];
+    segs.forEach(([i0, i1]) => {
+      const tf = [], tb = [], bf = [], bb = [];
+      for (let i = i0; i <= i1; i++) {
+        const [x, y] = pts[i];
+        const v = (half - Math.abs(cum[i] - half)) / ROOF_TILE;
+        tf.push(top.v(x, y, zFront, zFront / ROOF_TILE, v));
+        tb.push(top.v(x, y, zBack, zBack / ROOF_TILE, v));
+        bf.push(bottom.v(x, y - thick, zFront, 0, 0));
+        bb.push(bottom.v(x, y - thick, zBack, 0, 0));
+      }
+      top.grid([tf, tb]);
+      bottom.grid([bf.reverse(), bb.reverse()]);
+    });
     const g = new THREE.Group();
-    const tri = new THREE.Shape();
-    tri.moveTo(-w / 2, 0); tri.lineTo(0, h); tri.lineTo(w / 2, 0); tri.closePath();
-    const face = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(tri, { depth: 0.55, bevelEnabled: false }), MAT.wall
-    );
-    const back = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(tri, { depth: 0.42, bevelEnabled: false }), MAT.roof
-    );
-    back.scale.set(1.14, 1.12, 1);
-    back.position.z = -0.06;
-    // 破風板（三角の縁）
-    const edge = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(tri, { depth: 0.06, bevelEnabled: false }), MAT.eave
-    );
-    edge.scale.set(1.06, 1.05, 1);
-    edge.position.z = 0.5;
-    face.castShadow = true;
-    g.add(back, face, edge);
+    g.add(shadowed(new THREE.Mesh(top.build(), MAT.roof)));
+    g.add(new THREE.Mesh(bottom.build(), MAT.eave));
     return g;
   }
 
-  /** 唐破風 */
-  function makeKara(w, h, MAT) {
+  /**
+   * 破風ひとつ。正面（妻面）が局所 z=0、母屋の屋根面との接点が y=0。
+   * 屋根板は前へ oh だけ張り出し、奥へ depth だけ母屋に食い込む。
+   */
+  function makeHafu(kind, W, H, depth, MAT) {
     const g = new THREE.Group();
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2, 0);
-    s.quadraticCurveTo(-w / 2 + w * 0.18, h * 0.05, -w * 0.16, h * 0.55);
-    s.quadraticCurveTo(0, h * 1.05, w * 0.16, h * 0.55);
-    s.quadraticCurveTo(w / 2 - w * 0.18, h * 0.05, w / 2, 0);
-    s.closePath();
-    const face = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: false }), MAT.wall
-    );
-    const back = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(s, { depth: 0.38, bevelEnabled: false }), MAT.roof
-    );
-    back.scale.set(1.12, 1.16, 1);
-    back.position.z = -0.05;
-    const edge = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }), MAT.eave
-    );
-    edge.scale.set(1.05, 1.06, 1);
-    edge.position.z = 0.46;
+    const hw = W / 2;
+    const oh = 0.25 + W * 0.03;
+    const bw = 0.1 + W * 0.022;
+    const pts = hafuProfile(kind, hw, H, oh);
+    g.add(hafuSlab(pts, oh, -depth, 0.1, MAT, kind !== "kara"));
+    // 妻面（下は母屋の屋根の中まで伸ばして隙間を作らない）
+    const drop = 0.7;
+    const inner = pts.filter(([x]) => Math.abs(x) <= hw + 1e-6);
+    if (kind !== "kara") inner.splice(0, inner.length, [-hw, 0], [0, H], [hw, 0]);
+    const faceGeo = shapeGeo([[-hw, -drop], ...inner, [hw, -drop]], 1 / MAT.wall.userData.uvSize[0]);
+    const face = new THREE.Mesh(faceGeo, MAT.wall);
     face.castShadow = true;
-    g.add(back, face, edge);
+    face.receiveShadow = true;
+    g.add(face);
+    const back = new THREE.Mesh(faceGeo, MAT.wall);
+    back.rotation.y = Math.PI;
+    back.position.z = -depth;
+    g.add(back);
+    // 破風板（輪郭に沿った帯）と懸魚
+    const up = pts.map(([x, y]) => [x, y + 0.03]);
+    const down = pts.map(([x, y]) => [x, y - bw]).reverse();
+    const barge = new THREE.Mesh(extrudeGeo([...up, ...down], 0.14), MAT.eave);
+    barge.position.z = oh - 0.1;
+    barge.castShadow = true;
+    g.add(barge);
+    const gegyo = new THREE.Mesh(new THREE.BoxGeometry(bw * 2, bw * 2.4, 0.05), MAT.gold);
+    gegyo.position.set(0, H - bw * 2.2, oh + 0.05);
+    g.add(gegyo);
     return g;
   }
 
-  function addHafu(group, kinds, tierW, roofOver, roofBaseY, MAT) {
-    if (!kinds || kinds.length === 0) return;
-    const n = kinds.length;
-    kinds.forEach((kind, i) => {
-      const w = tierW * (n > 1 ? 0.34 : 0.44);
-      const h = w * 0.5;
+  /**
+   * 破風を屋根に載せる。list は城定義の hafu：
+   *   "chidori" | "kara" または { type, sides: "fb"(前後・既定) | "lr"(左右) | "all", size }
+   * 同じ面に複数あれば横に並べる。roof は makeRoof / makeTopRoof の戻り値（位置決め済み）。
+   */
+  function addHafu(group, list, tierW, roof, MAT) {
+    if (!list || list.length === 0) return;
+    const F = roof.userData.form;
+    const items = list.map((x) => (typeof x === "string" ? { type: x } : x));
+    const n = items.length;
+    items.forEach((it, i) => {
+      const kara = it.type === "kara";
+      const W = tierW * (it.size || 1) * (kara ? (n > 1 ? 0.28 : 0.36) : (n > 1 ? 0.3 : 0.4));
+      const H = W * (kara ? 0.26 : 0.42);
       const offX = n > 1 ? (i - (n - 1) / 2) * tierW * 0.42 : 0;
-      const z = roofOver / 2 * 0.58;
-      [1, -1].forEach((side) => {
-        const hafu = kind === "kara" ? makeKara(w, h, MAT) : makeChidori(w, h, MAT);
-        hafu.position.set(offX, roofBaseY + 0.14, side * z - (side > 0 ? 0 : 0.55));
-        if (side < 0) hafu.rotation.y = Math.PI;
-        group.add(hafu);
+      const sides = it.sides === "all" ? [0, 1, 2, 3] : it.sides === "lr" ? [1, 3] : [0, 2];
+      sides.forEach((k) => {
+        const xType = k % 2 === 1;
+        const outAt = (v) => (xType ? F.outX(v) : F.outZ(v));
+        const vMax = xType ? F.v0 : 1;
+        const vF = kara ? 0.1 : 0.35;
+        const yF = F.y(vF);
+        // 奥行き：母屋の屋根が破風の頂より高くなるところまで。届かなければ上の重の壁の内側まで
+        let vB = vF;
+        while (vB < vMax && F.y(vB) < yF + H + 0.25) vB += 0.02;
+        const outB = Math.max(roof.userData.innerOut, outAt(Math.min(vB, vMax)));
+        const hafu = makeHafu(it.type, W, H, Math.max(0.6, outAt(vF) - outB), MAT);
+        hafu.position.set(offX, yF + 0.02, outAt(vF));
+        const pivot = new THREE.Group();
+        pivot.rotation.y = SIDE_ROT[k];
+        pivot.position.y = roof.position.y;
+        pivot.add(hafu);
+        group.add(pivot);
       });
     });
   }
@@ -629,7 +744,7 @@ const CastleParts = (() => {
     if (!shachiTex && !shachiFailed) {
       shachiTex = new THREE.TextureLoader().load(
         "assets/shachi.png?v=4",
-        (t) => { t.encoding = THREE.sRGBEncoding; t.anisotropy = maxAniso; },
+        (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; },
         undefined,
         () => {
           shachiFailed = true;
@@ -646,6 +761,7 @@ const CastleParts = (() => {
   /** 鯱（写真ビルボード＋フォールバック3D）。photo: 頭が左向き */
   function makeShachi(flip, scale, MAT) {
     const g = new THREE.Group();
+    g.userData.keepSeparate = true; // ビルボードと表示切替があるので一括化しない
     const hgt = 1.5 * (scale || 1);
     const wid = hgt * (512 / 507);
     const geo = new THREE.PlaneGeometry(wid, hgt);
@@ -762,9 +878,9 @@ const CastleParts = (() => {
   }
 
   return {
-    setup, materialsFor, grassTexture, skyTexture, envTexture, petalSprite,
-    squareLathe, frustum, curvedFrustum,
-    makeRoof, makeTopRoof, makeChidori, makeKara, addHafu,
+    setup, materialsFor, groundMaterial, petalSprite, dustSprite, mulberry,
+    frustum, worldBlock, fanCurve, stoneBlock,
+    makeRoof, makeTopRoof, addHafu,
     makeWalls, makeBalcony, makeShachi,
   };
 })();

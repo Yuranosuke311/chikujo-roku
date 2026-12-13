@@ -8,6 +8,8 @@ const Store = (() => {
   const KEY = "kokura-castle-v1";
   const KOKU_PER_MIN = 10;
   const KANJI = ["一", "二", "三", "四", "五", "六"];
+  // 3D の見た目の版。上げると、切り替えた日が visualHistory に残る（効果測定用）
+  const VISUAL_VERSION = 2;
 
   // 称号（総修練分数しきい値）。出世の道は険しい
   const TITLES = [
@@ -50,9 +52,11 @@ const Store = (() => {
   }
 
   function load() {
+    let isNew = true;
     try {
       const raw = localStorage.getItem(KEY);
       state = raw ? Object.assign(defaults(), JSON.parse(raw)) : defaults();
+      isNew = !raw;
     } catch (e) {
       state = defaults();
     }
@@ -63,7 +67,38 @@ const Store = (() => {
     if (!state.currentCastle) state.currentCastle = "kokura";
     if (!state.completed) state.completed = [];
     if (state.tickets === undefined) state.tickets = 0;
+    recordVisualVersion(isNew);
+    recordOpenDay();
     return state;
+  }
+
+  /**
+   * アプリを開いた日を残す（修練した日の手前の先行指標）。
+   * 開いたのに修練しなかった日が多ければ、入口（見た目・演出）より中身の側を疑う。
+   */
+  const OPEN_DAYS_MAX = 400;
+  function recordOpenDay() {
+    if (!Array.isArray(state.openDays)) state.openDays = [];
+    const key = dateKey(new Date());
+    if (state.openDays[state.openDays.length - 1] === key) return;
+    state.openDays.push(key);
+    if (state.openDays.length > OPEN_DAYS_MAX) state.openDays.splice(0, state.openDays.length - OPEN_DAYS_MAX);
+    save();
+  }
+
+  /**
+   * 見た目の版と切り替えた日を記録する。版の記録がない既存データは、
+   * 作り始めた日から第1版を使っていたとみなす。切り替えた日を確定させるためその場で保存する。
+   */
+  function recordVisualVersion(isNew) {
+    if (!Array.isArray(state.visualHistory)) {
+      state.visualHistory = isNew ? [] : [{ version: 1, since: state.createdAt }];
+    }
+    const last = state.visualHistory[state.visualHistory.length - 1];
+    if (!last || last.version !== VISUAL_VERSION) {
+      state.visualHistory.push({ version: VISUAL_VERSION, since: new Date().toISOString() });
+      save();
+    }
   }
 
   function save() {
@@ -210,6 +245,45 @@ const Store = (() => {
     return n;
   }
 
+  /** from から n 日のうち、days（日付キーの集合）に含まれる日の数 */
+  function activeDaysIn(days, from, n) {
+    const d = new Date(from);
+    let count = 0;
+    for (let i = 0; i < n; i++) {
+      if (days.has(dateKey(d))) count++;
+      d.setDate(d.getDate() + 1);
+    }
+    return count;
+  }
+
+  /**
+   * 今の見た目に切り替えた日の前後で、修練した日数を同じ日数ずつ比べる。
+   * 切り替え前の記録がない（はじめから今の版）なら null。
+   */
+  function visualCompare() {
+    const hist = state.visualHistory || [];
+    if (hist.length < 2) return null;
+    const cur = hist[hist.length - 1];
+    const start = new Date(cur.since);
+    start.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const span = Math.round((today - start) / 86400000) + 1; // 切り替えた日を含む
+    const beforeStart = new Date(start);
+    beforeStart.setDate(beforeStart.getDate() - span);
+    const days = new Set(state.sessions.map((s) => dateKey(s.at)));
+    // 修練した日は開いた日でもある（開いた日の記録を始める前の日も取りこぼさない）
+    const opened = new Set([...(state.openDays || []), ...days]);
+    return {
+      version: cur.version,
+      since: dateKey(start),
+      span,
+      after: activeDaysIn(days, start, span),
+      before: activeDaysIn(days, beforeStart, span),
+      openedAfter: activeDaysIn(opened, start, span),
+    };
+  }
+
   function subjectTotals() {
     const map = {};
     for (const s of state.sessions) {
@@ -224,6 +298,6 @@ const Store = (() => {
     TITLES, SUBJECTS, KOKU_PER_MIN,
     dateKey, kokuFor, addSession, deleteSession, titleFor,
     stagesFor, progressOf, stageIndexFor, stageProgressFor, isComplete,
-    minutesOn, sessionsOn, weekMinutes, streak, subjectTotals,
+    minutesOn, sessionsOn, weekMinutes, streak, subjectTotals, visualCompare,
   };
 })();
