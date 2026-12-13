@@ -35,6 +35,14 @@
     </div>
   </div>
 </div>
+<script>
+  // 名前がまだない（初めて・ログアウト後）なら、中の画面を描く前に拝命の儀を出す。
+  // 3D などの読み込みを待ってから出すと、その間だけ中の画面が見えてしまうため。キーは js/store.js の KEY と同じ
+  try {
+    var saved = JSON.parse(localStorage.getItem("kokura-castle-v1") || "null");
+    if (!saved || !saved.name) document.getElementById("splash").classList.remove("hidden");
+  } catch (e) {}
+</script>
 
 <!-- 誕生日演出 -->
 <div id="birthday" class="splash hidden">
