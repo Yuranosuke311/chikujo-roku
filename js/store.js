@@ -33,6 +33,8 @@ const Store = (() => {
   ];
 
   let state = null;
+  let revision = 0;          // 記録が変わるたびに増える（送信中に変わったかを見分ける）
+  const saveListeners = [];
 
   function defaults() {
     return {
@@ -47,6 +49,7 @@ const Store = (() => {
       completed: [],
       tickets: 0,
       castleProgress: { kokura: 0 },
+      birthday: "",                 // 生誕の日 "MM-DD"（空なら祝いの演出は出さない）
       createdAt: new Date().toISOString(),
     };
   }
@@ -83,7 +86,7 @@ const Store = (() => {
     if (state.openDays[state.openDays.length - 1] === key) return;
     state.openDays.push(key);
     if (state.openDays.length > OPEN_DAYS_MAX) state.openDays.splice(0, state.openDays.length - OPEN_DAYS_MAX);
-    save();
+    save(true);
   }
 
   /**
@@ -97,12 +100,59 @@ const Store = (() => {
     const last = state.visualHistory[state.visualHistory.length - 1];
     if (!last || last.version !== VISUAL_VERSION) {
       state.visualHistory.push({ version: VISUAL_VERSION, since: new Date().toISOString() });
-      save();
+      save(true);
     }
   }
 
-  function save() {
+  /**
+   * 端末に保存する。記録の変更なら「未送信の変更あり」（dirty）にして、クラウド同期に知らせる。
+   * silent=true は開いた日などの自動の記帳：別端末の新しい記録を上書きしないよう、変更扱いにしない。
+   */
+  function save(silent) {
+    if (!silent) {
+      state.dirty = true;
+      revision++;
+    }
     localStorage.setItem(KEY, JSON.stringify(state));
+    if (!silent) saveListeners.forEach((fn) => fn());
+  }
+
+  function onSave(fn) {
+    saveListeners.push(fn);
+  }
+
+  /** 保存データを丸ごと差し替える（クラウドの記録を採るとき）。画面は呼び出し側で読み直す */
+  function replaceState(next) {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  }
+
+  /** この端末の記録を消す（ログアウト時。クラウドには残っている） */
+  function clearLocal() {
+    localStorage.removeItem(KEY);
+  }
+
+  /** まだ何も記録していないか（クラウドの記録をそのまま採ってよいか） */
+  function isEmpty() {
+    return !state.sessions.length && !state.koku;
+  }
+
+  /** 記録の要約（同期で食い違ったとき、どちらを残すか選ぶ材料） */
+  function summarize(st) {
+    const sessions = (st && st.sessions) || [];
+    const last = sessions.reduce((a, x) => (x.at > a ? x.at : a), "");
+    return {
+      name: (st && st.name) || "",
+      sessions: sessions.length,
+      koku: (st && st.koku) || 0,
+      totalMinutes: (st && st.totalMinutes) || 0,
+      lastAt: last || null,
+    };
+  }
+
+  /** 生誕の日を定める（"MM-DD" か空文字） */
+  function setBirthday(md) {
+    state.birthday = /^\d{2}-\d{2}$/.test(md || "") ? md : "";
+    save();
   }
 
   function dateKey(d) {
@@ -293,8 +343,9 @@ const Store = (() => {
   }
 
   return {
-    load, save,
+    load, save, onSave, replaceState, clearLocal, isEmpty, summarize, setBirthday,
     get state() { return state; },
+    get revision() { return revision; },
     TITLES, SUBJECTS, KOKU_PER_MIN,
     dateKey, kokuFor, addSession, deleteSession, titleFor,
     stagesFor, progressOf, stageIndexFor, stageProgressFor, isComplete,

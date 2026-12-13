@@ -801,3 +801,45 @@ body::before {
 }
 .splash-input:focus { outline: none; border-color: var(--kin); }
 .splash-input::placeholder { color: #6e675a; }
+
+/* ---------- 生誕の日・記録の預け先 ---------- */
+.bday-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--sumi-2); }
+.bday-label { width: 100%; font-size: 12px; letter-spacing: 0.1em; }
+.bday-select {
+  font-family: var(--serif);
+  font-size: 15px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: inherit;
+}
+.splash-bday { justify-content: center; color: #b5ac96; margin-bottom: 16px; }
+.splash-bday .bday-label { text-align: center; }
+.splash-bday .bday-select { border-color: var(--sumi-3); color: var(--washi); background: rgba(241, 234, 217, 0.08); }
+.splash-bday .bday-select option { color: var(--sumi); }
+.splash-login { margin-top: 10px; color: #d8cfb8; border-color: var(--sumi-3); font-size: 13px; letter-spacing: 0.15em; }
+.splash-login-sub { display: block; margin-top: 2px; font-size: 10px; letter-spacing: 0.1em; color: #9a917d; }
+.account-box { border: 1px solid var(--line); padding: 14px; margin: 0 20px 20px; }
+#tab-senseki > .bday-row { padding: 0 20px; }
+#tab-senseki > .account-note { padding: 0 20px 28px; }
+.account-status { font-size: 13px; line-height: 1.8; word-break: break-all; }
+.account-error { font-size: 12px; color: var(--shu); margin-top: 6px; word-break: break-all; }
+.account-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.account-btns .btn-primary { padding: 10px 16px; font-size: 13px; letter-spacing: 0.15em; }
+.account-note { font-size: 11px; line-height: 1.8; color: var(--sumi-2); margin-top: 8px; }
+.sync-choices { display: grid; gap: 10px; margin-top: 6px; }
+.sync-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px 14px;
+  background: transparent;
+  border: 1px solid var(--sumi-2);
+  font-family: var(--sans);
+  color: var(--sumi);
+  cursor: pointer;
+}
+.sync-choice:active { background: rgba(166, 60, 46, 0.08); }
+.sync-choice-h { font-family: var(--serif); font-size: 15px; letter-spacing: 0.15em; }
+.sync-choice-sum { font-size: 12px; line-height: 1.7; white-space: pre-line; color: var(--sumi-2); }

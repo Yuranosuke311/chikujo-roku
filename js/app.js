@@ -4,9 +4,8 @@
  * 画面の配線（タブ・タイマーUI・モーダル・演出）
  */
 (() => {
-  // ★ 妹の誕生日（MM-DD）。当日に祝いの演出が出る
+  // 生誕の日の祝いの言葉。日付は本人が拝命の儀か戦績タブで定める（Store.state.birthday）
   const CONFIG = {
-    BIRTHDAY: "",
     GIFT_MESSAGE: "生誕の日を祝し、この城を贈る。\n学びの日々が、そなたの天守を築くことを願って。",
   };
 
@@ -212,28 +211,126 @@
       : "ここより普請を始める");
   }
 
+  // ---------- 生誕の日の入力 ----------
+  /** 月・日の選択肢を作り、"MM-DD" を選んだ状態にする（未選択は「－」） */
+  function fillBirthdaySelects(monthId, dateId, md) {
+    const [m, d] = (md || "").split("-");
+    const opts = (n) => ['<option value="">－</option>']
+      .concat(Array.from({ length: n }, (_, i) => {
+        const v = String(i + 1).padStart(2, "0");
+        return `<option value="${v}">${i + 1}</option>`;
+      })).join("");
+    $(monthId).innerHTML = opts(12);
+    $(dateId).innerHTML = opts(31);
+    $(monthId).value = m || "";
+    $(dateId).value = d || "";
+  }
+
+  function readBirthday(monthId, dateId) {
+    const m = $(monthId).value, d = $(dateId).value;
+    return m && d ? `${m}-${d}` : "";
+  }
+
   // ---------- 初期化 ----------
   function initSplash() {
+    fillBirthdaySelects("splash-bmonth", "splash-bdate", "");
     if (!Store.state.name) {
       $("splash").classList.remove("hidden");
       $("splash-btn").addEventListener("click", () => {
         const name = $("splash-name").value.trim() || "そなた";
         Store.state.name = name;
-        Store.save();
+        Store.setBirthday(readBirthday("splash-bmonth", "splash-bdate"));
         $("splash").classList.add("hidden");
         updateHeader();
+        renderBirthdaySetting();
         checkBirthday();
       });
+      $("splash-login").addEventListener("click", () => Cloud.signIn());
     } else {
       checkBirthday();
     }
   }
 
+  function renderBirthdaySetting() {
+    fillBirthdaySelects("set-bmonth", "set-bdate", Store.state.birthday);
+  }
+
+  function initBirthdaySetting() {
+    renderBirthdaySetting();
+    $("bday-save").addEventListener("click", () => {
+      Store.setBirthday(readBirthday("set-bmonth", "set-bdate"));
+      queueToast("生誕の日", Store.state.birthday ? "しかと定めた" : "空けておく");
+    });
+  }
+
+  // ---------- 記録の預け先（クラウド保存） ----------
+  function fmtDateTime(iso) {
+    if (!iso) return "なし";
+    const d = new Date(iso);
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function summaryText(sum) {
+    return `${sum.name || "名なし"}殿・出陣 ${sum.sessions}回・${sum.koku.toLocaleString()}石\n最後の修練 ${fmtDateTime(sum.lastAt)}`;
+  }
+
+  /** 食い違ったとき、どちらの記録で続けるかを選んでもらう */
+  function askConflict(local, cloud) {
+    $("sync-local-sum").textContent = summaryText(local);
+    $("sync-cloud-sum").textContent = summaryText(cloud);
+    $("sync-modal").classList.remove("hidden");
+    return new Promise((resolve) => {
+      const done = (choice) => {
+        $("sync-modal").classList.add("hidden");
+        resolve(choice);
+      };
+      $("sync-cloud").onclick = () => done("cloud");
+      $("sync-local").onclick = () => done("local");
+    });
+  }
+
+  function renderAccount(st) {
+    const show = (id, on) => $(id).classList.toggle("hidden", !on);
+    $("splash-login").classList.toggle("hidden", !(st.configured && !st.user));
+    if (!st.configured) {
+      $("account-status").textContent = "記録はこの端末にだけ保存されている";
+      $("account-note").textContent = "クラウド保存は未設定（js/cloud-config.js）";
+      show("login-btn", false); show("logout-btn", false); show("delete-cloud-btn", false);
+    } else if (!st.user) {
+      $("account-status").textContent = "記録はこの端末にだけ保存されている";
+      $("account-note").textContent = "ログインすると記録を預けられ、別の端末でも続きから始められる。預かるのは名前と修練の記録だけ";
+      show("login-btn", true); show("logout-btn", false); show("delete-cloud-btn", false);
+    } else {
+      const who = st.user.email || st.user.name || "ログイン中";
+      const when = st.syncing ? "送受信中…" : st.lastSync ? `最後の同期 ${fmtDateTime(st.lastSync.toISOString())}` : "同期待ち";
+      $("account-status").textContent = `${who} に預けている（${when}）`;
+      $("account-note").textContent = "ログアウトすると、この端末の記録は消える（預けた記録は残り、ログインし直せば戻る）";
+      show("login-btn", false); show("logout-btn", true); show("delete-cloud-btn", true);
+    }
+    $("account-error").textContent = st.error ? `うまく送受信できなかった（${st.error}）` : "";
+    show("account-error", !!st.error);
+  }
+
+  function initAccount() {
+    if (!window.Cloud) return; // 同期の部品が読めなくても、端末内保存だけで動かす
+    $("login-btn").addEventListener("click", () => Cloud.signIn());
+    $("logout-btn").addEventListener("click", async () => {
+      if (!confirm("ログアウトするか？\nこの端末の記録は消える（預けた記録は残る）")) return;
+      if (!(await Cloud.signOut())) alert("まだ送れていない記録があるため、ログアウトをやめた。通信のよい所でもう一度試されよ");
+    });
+    $("delete-cloud-btn").addEventListener("click", async () => {
+      if (!confirm("預けた記録を消して、ログアウトするか？\nこの端末の記録は残る。消した記録は元に戻せない")) return;
+      if (await Cloud.deleteCloud()) queueToast("預けた記録を消した", "この端末の記録は残っている");
+    });
+    Cloud.onChange(renderAccount);
+    Cloud.init({ askConflict, reload: () => location.reload() });
+  }
+
   function checkBirthday() {
-    if (!CONFIG.BIRTHDAY) return;
+    if (!Store.state.birthday) return;
     const now = new Date();
     const md = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    if (md !== CONFIG.BIRTHDAY) return;
+    if (md !== Store.state.birthday) return;
     if (Store.state.birthdayShownYear === now.getFullYear()) return;
     $("birthday-text").textContent = `${Store.state.name}殿、本日はそなたの生誕の日なり`;
     $("birthday-msg").textContent = CONFIG.GIFT_MESSAGE;
@@ -327,6 +424,8 @@
       initTimerControls();
       initModals();
       initTabs();
+      initBirthdaySetting();
+      initAccount();
       Gacha.init({ onSwitch: handleSwitch });
       if (Timer.resume()) showRunning();
     } catch (e) {

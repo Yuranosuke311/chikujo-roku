@@ -1,8 +1,8 @@
 # 小倉城天守再建之記
 
 勉強するほど 3D の名城が建っていく、スマホ向け集中タイマー。
-妹への誕生日プレゼント用。最初の城は小倉城。完成させると
-「巡見（ガチャ）」で日本の名城の縄張図を集め、次の城を普請できる。
+最初の城は小倉城。完成させると「巡見（ガチャ）」で日本の名城の縄張図を集め、次の城を普請できる。
+ログインしなくても使え（記録は端末内）、Google でログインすると記録をクラウドに預けて別の端末でも続けられる。
 
 ## 仕組み
 
@@ -73,18 +73,18 @@
 `js/store.js` の `TITLES` で調整可。巡見状の入手にも関わる。
 
 ### 誕生日演出
-`js/app.js` の `CONFIG.BIRTHDAY` に誕生日（MM-DD）を設定する。当日の初回起動で祝いの演出とメッセージが出る（年に一度）。
+生誕の日は本人が「拝命の儀」画面（任意）か、戦績タブの「生誕の日」で定める（保存データの `birthday`）。
+当日の初回起動で祝いの演出が出る（年に一度）。祝いの言葉は [js/app.js](js/app.js) の `CONFIG.GIFT_MESSAGE`。
 
-## 渡す前のカスタマイズ
-
-[js/app.js](js/app.js) の先頭 `CONFIG` を編集する。
-
-```js
-const CONFIG = {
-  BIRTHDAY: "03-11",          // 妹の誕生日（MM-DD）。当日に祝いの演出が出る
-  GIFT_MESSAGE: "...",        // 誕生日演出のメッセージ
-};
-```
+### 記録の預け先（ログイン・クラウド保存）
+- Supabase の Google ログインを使う。パスワードはこのアプリでは預からない
+- 保存データを1ユーザー1行（`castle_saves`）で預ける。表の権限設定（RLS）で、本人の行しか読み書きできない
+- 記録が変わると約2秒後に送る。送れなかった分は、次の保存・通信回復・画面を離れるときに送り直す
+- 別の端末で進んだ記録は、ログイン時（開いたとき）に受け取る。この端末にも未送信の変更があって食い違うときは、どちらで続けるかを本人が選ぶ
+- 開いた日などの自動の記帳は「変更」に数えない（別の端末の新しい記録を上書きしないため）
+- ログアウトすると、この端末の記録は消える（共用の端末に残さないため。預けた記録は残る）
+- 設定は [docs/cloud-setup.md](docs/cloud-setup.md)。`js/cloud-config.js` が空なら、端末内保存だけで動く
+- 効果測定の集計は [supabase/measure.sql](supabase/measure.sql)（登録者数、登録7日以内の修練、直近28日の修練日数）
 
 名前は初回起動時に本人が入力する（「拝命の儀」画面）。
 
@@ -103,7 +103,7 @@ python -m http.server 8000
 ### GitHub Pages
 1. このフォルダを GitHub リポジトリに push
 2. Settings → Pages → Branch を `main` に設定
-3. 発行された URL を妹に送る
+3. 発行された URL を共有する（クラウド保存を使うなら、その URL を Supabase のリダイレクト先にも登録する）
 
 ### Vercel
 ```bash
@@ -120,7 +120,7 @@ vercel --prod
 - 依存: Three.js 0.187（CDN・importmap）のみ。ビルド不要の静的サイト。
   [js/three-boot.js](js/three-boot.js) が ES モジュール版を読み込み、`window.THREE` と `window.THREE_ADDONS`（HDR 読み込み・GTAO など）に置く
 - JS/CSS は `?v=N` 付きで読み込んでいる。ファイルを更新したら [index.html](index.html) の `?v=` の数字を上げる（ブラウザキャッシュ対策）
-- データはすべて localStorage 保存（サーバー・API不要、コストゼロ）
+- データは localStorage に保存する。ログインした人の分だけ Supabase（無料枠）にも預ける
 - 3D の城の形はすべて手続き生成。素材は `assets/tex/`（約 4.7MB）と `assets/sky/`（約 3.2MB）の実写素材
 - タイマーは実時刻ベースなので、画面を閉じても正確に進む
 - 進行中のセッションはリロード後も自動復帰する
@@ -138,6 +138,8 @@ kokura-castle-timer/
 │   ├── japan-map.js    天下絵図の地形データ（Natural Earth 50mから生成）
 │   ├── castles-data.js 名城10城のパラメータ（天守・郭・石垣様式・経緯度）
 │   ├── store.js        状態管理・城ごとの進捗・称号・巡見状
+│   ├── cloud-config.js クラウド保存の接続先（Supabase の URL と公開用キー。空なら端末内のみ）
+│   ├── cloud.js        Google ログインとクラウド同期
 │   ├── three-boot.js   Three.js（モジュール版）の読み込み
 │   ├── castle-parts.js 城の部材生成（素材・屋根・破風・石垣3様式・鯱）
 │   ├── castle.js       3Dシーン管理（段階建設・郭・空と光・AO・普請の演出・カメラ）
@@ -145,6 +147,8 @@ kokura-castle-timer/
 │   ├── diary.js        陣中日誌・戦績の描画
 │   ├── gacha.js        巡見（ガチャ）と天下絵図
 │   └── app.js          画面の配線・演出・CONFIG
+├── supabase/           表と権限の SQL（schema.sql）、効果測定の SQL（measure.sql）
+├── docs/cloud-setup.md クラウド保存の設定手順
 ├── icon.svg            アイコン（九曜紋）
 └── manifest.json       PWA設定（ホーム画面追加用）
 ```
