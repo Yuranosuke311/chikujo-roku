@@ -218,16 +218,25 @@ const CastleParts = (() => {
     const planks = (color) => pbr("planks", [1.8, 1.8], { color });
     // 黒漆の下見板：真っ黒にすると木目も陰影も消えるので、暗い焦茶にとどめる
     const blackBoard = () => { const m = planks(0x7a7068); m.roughness = 0.75; return m; };
+    // 黒漆塗りの銅板張り（江戸城）：板目を浅くし、塗った金属らしい鈍いつやを足す
+    const copperBoard = () => {
+      const m = planks(0x5e5650);
+      m.normalScale = new THREE.Vector2(0.35, 0.35);
+      m.roughness = 0.55;
+      m.metalness = 0.35;
+      return m;
+    };
+    const darkWall = def.copperWall ? copperBoard : blackBoard;
     const M = {
       stone: pbr(STONE[masonry].tex, STONE[masonry].uv),
       // 堀の水：深い緑で、空と木立を鈍く映す
       water: new THREE.MeshStandardMaterial({ color: 0x1c2a24, roughness: 0.06, metalness: 0.0 }),
       dryMoat: pbr("gravel", [3, 3], { color: 0x9a8566 }),
-      wall: white ? plaster() : blackBoard(),
+      wall: white ? plaster() : darkWall(),
       wallWhite: plaster(),
       wood: planks(0x6a5038),
       roof: pbr("roof", [ROOF_TILE, ROOF_TILE], { color: new THREE.Color(def.roofColor).multiplyScalar(1.6) }),
-      eave: white ? plaster() : blackBoard(),
+      eave: white ? plaster() : darkWall(),
       dark: new THREE.MeshStandardMaterial({ color: 0x2c2d30, roughness: 0.7 }),
       window: new THREE.MeshStandardMaterial({ map: latticeTexture(), roughness: 0.85 }),
       gold: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.25, metalness: 1.0 }),
