@@ -3,8 +3,11 @@
 /**
  * 名城図鑑：城ごとの3Dパラメータ定義
  *
- * stone: 石垣 { wb:底辺幅, wt:上辺幅, h:高さ, curve:反り(1=直線, 大きいほど武者返し) }
- * tiers: 各重 { w:壁幅, h:壁高, over:屋根の張り出し幅, hafu:["chidori"|"kara"] }
+ * stone: 石垣 { wb:底辺幅, wt:上辺幅, h:高さ, curve:扇の勾配の強さ(1でも裾は開く, 大きいほど武者返し) }
+ * tiers: 各重 { w:壁幅, h:壁高, over:屋根の張り出し幅, hafu:破風の並び }
+ *   hafu の要素は "chidori"(千鳥破風) | "kara"(唐破風)、または
+ *   { type:"chidori"|"kara", sides:"fb"(前後・既定)|"lr"(左右)|"all"(四方), size:大きさの倍率 }
+ *   同じ重に複数書くと横に並ぶ。最上重の屋根は入母屋なので、左右（lr）には付けない
  * top:   最上重（balcony=廻縁高欄, w を下の重より大きくすると唐造り）
  * wall:  "white"=白漆喰 / "black"=黒漆・下見板張り
  * roofColor: 瓦の色（緑は銅瓦）
@@ -149,7 +152,7 @@ const CASTLES = [
     stone: { wb: 19, wt: 14, h: 5.0, curve: 1.2 },
     wall: "white", pureWhite: true, roofColor: "#454b57",
     tiers: [
-      { w: 13.2, h: 3.0, over: 16.0, hafu: ["chidori"] },
+      { w: 13.2, h: 3.0, over: 16.0, hafu: [{ type: "chidori", sides: "all" }] },
       { w: 11.2, h: 2.8, over: 13.6, hafu: ["kara"] },
       { w: 9.4, h: 2.6, over: 11.6, hafu: ["chidori", "chidori"] },
       { w: 7.8, h: 2.4, over: 9.7, hafu: ["chidori"] },
