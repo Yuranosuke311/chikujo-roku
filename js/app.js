@@ -135,13 +135,15 @@
     $("timer-fill").style.width = `${Math.round(((total - sec) / total) * 100)}%`;
     const reward = Store.kokuFor(session.minutes, session.battle);
     $("timer-reward").textContent =
-      `${session.battle ? "合戦モード　" : ""}此度の戦果 ${reward.toLocaleString()}石`;
+      `${session.battle ? "合戦　" : ""}此度の戦果 ${reward.toLocaleString()}石`;
     $("running-label").textContent = session.battle ? "合戦の陣" : "集中の陣";
     document.title = `${m}:${String(s).padStart(2, "0")} 集中中 — 築城録`;
   };
 
   Timer.onComplete = (minutes, session, retreated) => {
     document.title = "築城録";
+    if (minutes >= 1) useBattleDraw();   // 記録が残る出陣で、引いた合戦を使い切る
+    setBattleLook(false);
     showSetup();
     if (navigator.vibrate) navigator.vibrate([80, 60, 200]);
     if (minutes < 1) {
@@ -481,6 +483,27 @@
     playBell();
   }
 
+  // ---------- 合戦（偶然の石高二倍） ----------
+  // 次の出陣が合戦かは、引いた結果を記録が残るまで取っておく（すぐ退いて引き直せないように）
+  const BATTLE_DRAW_KEY = "kokura-castle-next-battle";
+
+  function drawBattle(rand = Math.random) {
+    let v = localStorage.getItem(BATTLE_DRAW_KEY);
+    if (v !== "1" && v !== "0") {
+      v = rand() < Store.BATTLE_CHANCE ? "1" : "0";
+      localStorage.setItem(BATTLE_DRAW_KEY, v);
+    }
+    return v === "1";
+  }
+
+  function useBattleDraw() {
+    localStorage.removeItem(BATTLE_DRAW_KEY);
+  }
+
+  function setBattleLook(battle) {
+    $("timer-running").classList.toggle("is-battle", !!battle);
+  }
+
   /** 刻限の設定（1〜600分の数値入力のみ） */
   function setDuration(min) {
     selectedMin = Math.max(1, Math.min(600, Math.round(min) || 25));
@@ -492,8 +515,15 @@
     setDuration(25);
     $("start-btn").addEventListener("click", () => {
       setDuration(Number($("duration-num").value));
-      Timer.start(selectedMin, $("battle-mode").checked);
+      const battle = drawBattle();
+      Timer.start(selectedMin, battle);
+      setBattleLook(battle);
       showRunning();
+      if (battle) {
+        queueToast("敵襲！", "これより合戦。此度の石高は二倍");
+        playBell();
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
+      }
     });
     $("retreat-btn").addEventListener("click", () => {
       if (confirm("陣を退くか？（経過した分の石高は持ち帰れる）")) Timer.retreat();
@@ -556,7 +586,7 @@
       initBirthdaySetting();
       initAccount();
       Gacha.init({ onSwitch: handleSwitch });
-      if (Timer.resume()) showRunning();
+      if (Timer.resume()) { setBattleLook(Timer.current() && Timer.current().battle); showRunning(); }
     } catch (e) {
       window.__initError = (e && e.stack) || String(e);
       console.error("起動に失敗:", e);

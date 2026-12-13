@@ -168,36 +168,13 @@ body::before {
 .duration-custom input[type="number"]:focus { outline: none; border-bottom-color: var(--shu); }
 .duration-unit { font-family: var(--serif); font-size: 15px; color: var(--sumi-2); }
 
-.battle-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  cursor: pointer;
-  user-select: none;
-}
-.battle-toggle input { display: none; }
-.battle-box {
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--sumi-3);
-  flex-shrink: 0;
-  position: relative;
-  transition: all 0.15s;
-}
-.battle-toggle input:checked + .battle-box { background: var(--shu); border-color: var(--shu); }
-.battle-toggle input:checked + .battle-box::after {
-  content: "✕";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--washi);
-  font-size: 11px;
-}
-.battle-label { font-size: 13px; color: var(--sumi-2); }
-.battle-label small { display: block; font-size: 10px; color: var(--sumi-3); }
+.battle-hint { text-align: center; font-size: 11px; color: var(--sumi-3); letter-spacing: 0.1em; margin-bottom: 16px; }
+
+/* 合戦の陣：朱の縁取りと文字 */
+#timer-running.is-battle { box-shadow: inset 0 0 0 2px var(--shu); padding: 12px 14px 14px; }
+#timer-running.is-battle .timer-head { color: var(--shu); font-weight: 700; }
+#timer-running.is-battle .timer-display { color: var(--shu-dark); }
+#timer-running.is-battle .timer-reward { color: var(--shu); }
 
 .btn {
   font-family: var(--serif);

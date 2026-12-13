@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 <script>window.addEventListener("error", (e) => { window.__lastError = e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno; });</script>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <h1 class="splash-title">築城録</h1>
     </div>
     <div class="splash-body">
-      <p class="splash-text">此度そなたに<br>築城の任を申し付ける<br>まずは小倉城より</p>
+      <p class="splash-text">此度そなたに<br>築城の任を申し付ける</p>
       <p class="splash-note">学びに励むほど石高が集まり<br>城は天へと築かれてゆく</p>
       <input id="splash-name" class="splash-input" type="text" maxlength="10" placeholder="そなたの名（例：ゆい）">
       <div class="bday-row splash-bday">
@@ -110,11 +110,7 @@
           <input type="number" id="duration-num" min="1" max="600" value="25" inputmode="numeric" aria-label="刻限（分）">
           <span class="duration-unit">分</span>
         </div>
-        <label class="battle-toggle">
-          <input type="checkbox" id="battle-mode">
-          <span class="battle-box" aria-hidden="true"></span>
-          <span class="battle-label">合戦モード<small>（試験前など・石高二倍）</small></span>
-        </label>
+        <p class="battle-hint">出陣すると、ときに敵襲あり。合戦となれば石高二倍</p>
         <button id="start-btn" class="btn btn-primary btn-wide">出陣</button>
       </div>
 
@@ -335,17 +331,17 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/three-boot.js?v=9"></script>
-<script src="js/cloud-config.js?v=9"></script>
-<script type="module" src="js/cloud.js?v=9"></script>
-<script src="js/japan-map.js?v=9"></script>
-<script src="js/castles-data.js?v=9"></script>
-<script src="js/store.js?v=9"></script>
-<script src="js/castle-parts.js?v=9"></script>
-<script src="js/castle.js?v=9"></script>
-<script src="js/timer.js?v=9"></script>
-<script src="js/diary.js?v=9"></script>
-<script src="js/gacha.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script type="module" src="js/three-boot.js?v=10"></script>
+<script src="js/cloud-config.js?v=10"></script>
+<script type="module" src="js/cloud.js?v=10"></script>
+<script src="js/japan-map.js?v=10"></script>
+<script src="js/castles-data.js?v=10"></script>
+<script src="js/store.js?v=10"></script>
+<script src="js/castle-parts.js?v=10"></script>
+<script src="js/castle.js?v=10"></script>
+<script src="js/timer.js?v=10"></script>
+<script src="js/diary.js?v=10"></script>
+<script src="js/gacha.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>
