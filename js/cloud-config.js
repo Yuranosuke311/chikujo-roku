@@ -7,6 +7,6 @@
  * secret / service_role のキーは絶対に入れないこと（全員の記録を読み書きできてしまう）。
  */
 window.CLOUD_CONFIG = {
-  url: "",
-  key: "",
+  url: "https://gvoxapvsadubzgbfvier.supabase.co",
+  key: "sb_publishable_35iQxcqAy95frG1lCtxq_A_V2eMXzD3",
 };

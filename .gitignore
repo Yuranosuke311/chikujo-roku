@@ -12,3 +12,4 @@ desktop.ini
 *.log
 .tmp/
 dist/
+.wrangler/
