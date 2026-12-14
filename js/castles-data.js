@@ -162,6 +162,54 @@ const CASTLES = [
     shachiScale: 1,
   },
   {
+    // 現存天守（1749年再建）。外観四重・内部六階の望楼型で、最上階に黒漆の廻縁高欄。
+    // 本丸は山上にあり水堀で囲まれていないので moat:null。破風の配り方は推定
+    masonry: "nozura", compound: { size: 28, moat: null, moatW: 0, wallH: 2.0, yagura: 2 },
+    id: "kochi", lonlat: [133.531, 33.561], name: "高知城", kuni: "土佐国", rarity: "R", cost: 22000,
+    desc: "最上階に廻縁を巡らせた四重の望楼。本丸御殿まで残る南海の名城",
+    stone: { wb: 15, wt: 12, h: 3.4, curve: 1.1 },
+    wall: "white", roofColor: "#41464f",
+    tiers: [
+      { w: 10.0, h: 2.9, over: 12.4, hafu: [] },
+      { w: 8.6, h: 2.7, over: 10.6, hafu: ["chidori"] },
+      { w: 7.0, h: 2.5, over: 8.8, hafu: [] },
+    ],
+    top: { w: 5.4, h: 2.3, over: 7.2, hafu: ["kara"], balcony: true },
+    shachiScale: 0.85,
+  },
+  {
+    // 現存天守（1666年頃）。三重三階の層塔型で、白漆喰の総塗籠（pureWhite）。
+    // 破風は一重目に千鳥破風2つ・二重目に大きな千鳥破風・最上重に大きな唐破風（紹介記事どおり）。玄関の唐破風は描いていない
+    masonry: "uchikomi", compound: { size: 24, moat: null, moatW: 0, wallH: 1.6, yagura: 1 },
+    id: "uwajima", lonlat: [132.565, 33.219], name: "宇和島城", kuni: "伊予国", rarity: "R", cost: 18000,
+    desc: "白一色に破風を飾った、泰平の世の小さな三重天守",
+    stone: { wb: 12, wt: 10.5, h: 2.6, curve: 1.05 },
+    wall: "white", pureWhite: true, roofColor: "#454b57",
+    tiers: [
+      { w: 8.6, h: 2.8, over: 10.8, hafu: ["chidori", "chidori"] },
+      { w: 7.2, h: 2.6, over: 9.0, hafu: [{ type: "chidori", size: 1.3 }] },
+    ],
+    top: { w: 5.8, h: 2.4, over: 7.6, hafu: [{ type: "kara", size: 1.25 }], balcony: false },
+    shachiScale: 0.8,
+  },
+  {
+    // 1965年再建・2011年に幕末の姿の赤瓦へ葺き替えた五層の天守。天守台は蒲生氏郷の野面積み。
+    // 赤瓦の色味・破風の配り方・各重の寸法は推定
+    masonry: "nozura", compound: { size: 36, moat: "water", moatW: 6, wallH: 2.6, yagura: 2 },
+    id: "aizu", lonlat: [139.930, 37.488], name: "会津若松城", kuni: "陸奥国", rarity: "SR", cost: 32000,
+    desc: "日本でただ一つ、赤瓦をまとう五層の天守。戊辰の籠城に耐えた鶴ヶ城",
+    stone: { wb: 20, wt: 14.5, h: 5.5, curve: 1.15 },
+    wall: "white", roofColor: "#6e3426",
+    tiers: [
+      { w: 12.4, h: 3.0, over: 15.0, hafu: [] },
+      { w: 10.4, h: 2.8, over: 12.8, hafu: ["chidori"] },
+      { w: 8.8, h: 2.6, over: 10.8, hafu: ["kara"] },
+      { w: 7.4, h: 2.4, over: 9.0, hafu: ["chidori"] },
+    ],
+    top: { w: 6.0, h: 2.4, over: 7.8, hafu: [], balcony: false },
+    shachiScale: 1,
+  },
+  {
     // 寛永度天守（1638年完成・明暦の大火 1657年で焼失）を基準にした、今は無き天守。
     // 天守台14m・天守45m（建地割図）の比に合わせて石垣を高くした。千鳥破風12（銅張）の配り方は推定
     masonry: "kirikomi", compound: { size: 42, moat: "water", moatW: 8, wallH: 3.4, yagura: 3 },
