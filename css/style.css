@@ -686,6 +686,19 @@ body::before {
   border-style: solid;
 }
 .gacha-card.card-in { animation: cardIn 0.55s cubic-bezier(0.2, 1.3, 0.4, 1); }
+/* 幻（今は無き天守）の札：墨地に金 */
+.gacha-card.maboroshi {
+  background: #1f1b17;
+  border-color: #d9b25c;
+  box-shadow: 0 0 0 1px #1f1b17, 0 0 28px rgba(217, 164, 65, 0.45);
+}
+.gacha-card.maboroshi .gacha-rarity,
+.gacha-card.maboroshi .gacha-name,
+.gacha-card.maboroshi .gacha-note { color: #d9b25c; }
+.gacha-card.maboroshi .gacha-kuni,
+.gacha-card.maboroshi .gacha-desc,
+.gacha-card.maboroshi .btn-ghost { color: #d9cfbb; }
+.gacha-card.maboroshi .btn-ghost { border-color: #8a7a5c; }
 @keyframes cardIn {
   0% { transform: scale(0.55) rotate(-4deg); opacity: 0; }
   70% { transform: scale(1.04) rotate(1deg); opacity: 1; }

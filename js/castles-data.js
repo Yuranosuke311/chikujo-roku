@@ -165,7 +165,7 @@ const CASTLES = [
     // 寛永度天守（1638年完成・明暦の大火 1657年で焼失）を基準にした、今は無き天守。
     // 天守台14m・天守45m（建地割図）の比に合わせて石垣を高くした。千鳥破風12（銅張）の配り方は推定
     masonry: "kirikomi", compound: { size: 42, moat: "water", moatW: 8, wallH: 3.4, yagura: 3 },
-    id: "edo", lonlat: [139.753, 35.688], name: "江戸城", kuni: "武蔵国", rarity: "SSR", cost: 55000,
+    id: "edo", lonlat: [139.753, 35.688], name: "江戸城", kuni: "武蔵国", rarity: "幻", cost: 55000,
     desc: "明暦の大火に消えた幻の天守。黒い銅板の壁に緑青の銅瓦を戴く、日本一の五重",
     stone: { wb: 24, wt: 18, h: 7.0, curve: 1.2 },
     wall: "black", copperWall: true, roofColor: "#5a8a78",
@@ -182,8 +182,11 @@ const CASTLES = [
 
 const CASTLE_MAP = Object.fromEntries(CASTLES.map((c) => [c.id, c]));
 
-/** ガチャの排出率（小倉城は初期城なので対象外） */
-const GACHA_RATES = { R: 0.70, SR: 0.24, SSR: 0.06 };
+/**
+ * ガチャの排出率（小倉城は初期城なので対象外）。上から順に抽選する。
+ * 幻＝今は無き天守。SSR とは別の枠で、R から 1% を回した（SR・SSR の率は変えていない）
+ */
+const GACHA_RATES = { "幻": 0.01, SSR: 0.06, SR: 0.24, R: 0.69 };
 
-const RARITY_LABEL = { "始": "はじまりの城", R: "名城", SR: "大名城", SSR: "天下の名城" };
-const RARITY_COLOR = { "始": "#4c453b", R: "#32485e", SR: "#a63c2e", SSR: "#9c7c34" };
+const RARITY_LABEL = { "始": "はじまりの城", R: "名城", SR: "大名城", SSR: "天下の名城", "幻": "失われし天守" };
+const RARITY_COLOR = { "始": "#4c453b", R: "#32485e", SR: "#a63c2e", SSR: "#9c7c34", "幻": "#2a2622" };

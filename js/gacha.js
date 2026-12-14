@@ -111,8 +111,11 @@ const Gacha = (() => {
 
     const roll = Math.random();
     let rarity = "R";
-    if (roll < GACHA_RATES.SSR) rarity = "SSR";
-    else if (roll < GACHA_RATES.SSR + GACHA_RATES.SR) rarity = "SR";
+    let acc = 0;
+    for (const [r, rate] of Object.entries(GACHA_RATES)) {
+      acc += rate;
+      if (roll < acc) { rarity = r; break; }
+    }
     const pool = CASTLES.filter((c) => c.rarity === rarity);
     const castle = pool[Math.floor(Math.random() * pool.length)];
 
@@ -148,9 +151,12 @@ const Gacha = (() => {
   function showReveal(castle, dupe) {
     const modal = document.getElementById("gacha-modal");
     const card = document.getElementById("gacha-card");
-    card.style.borderColor = RARITY_COLOR[castle.rarity];
+    // 幻の札は墨地に金。色は CSS（.maboroshi）に任せる
+    const maboroshi = castle.rarity === "幻";
+    card.classList.toggle("maboroshi", maboroshi);
+    card.style.borderColor = maboroshi ? "" : RARITY_COLOR[castle.rarity];
     document.getElementById("gacha-rarity").textContent = RARITY_LABEL[castle.rarity];
-    document.getElementById("gacha-rarity").style.color = RARITY_COLOR[castle.rarity];
+    document.getElementById("gacha-rarity").style.color = maboroshi ? "" : RARITY_COLOR[castle.rarity];
     document.getElementById("gacha-kuni").textContent = castle.kuni;
     document.getElementById("gacha-name").textContent = castle.name;
     document.getElementById("gacha-desc").textContent = castle.desc;
@@ -188,14 +194,19 @@ const Gacha = (() => {
     const box = document.getElementById("castle-detail");
     const status = castleStatus(c);
     const color = RARITY_COLOR[c.rarity];
+    const maboroshi = c.rarity === "幻";
+    // 幻は格の文字だけ金にする（墨の文字は地の文と見分けにくいため）
+    const labelColor = maboroshi ? "var(--kin)" : color;
     if (status === "locked") {
       box.innerHTML = `<div class="detail-card locked">
         <div class="detail-head">
-          <span class="detail-rarity" style="color:${color}">${c.rarity} ${RARITY_LABEL[c.rarity]}</span>
+          <span class="detail-rarity" style="color:${labelColor}">${c.rarity} ${RARITY_LABEL[c.rarity]}</span>
           <span class="detail-kuni">${c.kuni}</span>
         </div>
         <p class="detail-name">？？？</p>
-        <p class="detail-desc">この地に名城があると噂に聞く。巡見で縄張図を探し出せ。</p>
+        <p class="detail-desc">${maboroshi
+          ? "焼けて失われた天守の噂を聞く。巡見で縄張図を探し出せ。"
+          : "この地に名城があると噂に聞く。巡見で縄張図を探し出せ。"}</p>
       </div>`;
       return;
     }
@@ -203,7 +214,7 @@ const Gacha = (() => {
     const canBuild = status === "owned" || status === "paused";
     box.innerHTML = `<div class="detail-card" style="border-color:${status === "building" ? color : "var(--line)"}">
       <div class="detail-head">
-        <span class="detail-rarity" style="color:${color}">${c.rarity} ${RARITY_LABEL[c.rarity]}</span>
+        <span class="detail-rarity" style="color:${labelColor}">${c.rarity} ${RARITY_LABEL[c.rarity]}</span>
         <span class="detail-kuni">${c.kuni}</span>
       </div>
       <p class="detail-name">${c.name}</p>
