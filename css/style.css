@@ -558,6 +558,21 @@ body::before {
   font-variant-numeric: tabular-nums;
 }
 .gacha-ticket-unit { font-size: 13px; margin-left: 2px; color: var(--sumi-2); }
+
+/* --- 初陣の巡見（はじめの一城） --- */
+.first-card { text-align: center; }
+.first-map-wrap { margin: 4px 0 10px; }
+#first-map { display: block; width: 100%; height: auto; }
+.first-marker .marker-icon { fill: #8d8371; transition: fill 0.08s; }
+.first-marker .marker-name { display: block; font-size: 9px; }
+.first-marker.lit .marker-icon { fill: var(--shu); }
+.first-marker.lit .sel-ring { opacity: 0.9; }
+.first-marker.chosen .marker-icon { fill: #b08d38; }
+.first-marker.chosen .sel-ring { opacity: 0.9; stroke: #b08d38; }
+.first-marker.chosen .marker-name { font-weight: 700; fill: var(--sumi); }
+.first-marker.chosen .ping-ring { animation: mapPing 0.75s ease-out 2; }
+.first-result.card-in { animation: cardIn 0.55s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.first-result .btn { margin-top: 14px; }
 .gacha-hint {
   font-size: 10px;
   color: var(--sumi-3);

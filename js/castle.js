@@ -7,7 +7,8 @@
 const Castle3D = (() => {
   let scene, camera, renderer, container;
   let root, castleHolder;
-  let stageGroups = [], ghostLines = [], builtStage = -1;
+  let stageGroups = [], ghostLines = [], ghostFills = [], builtStage = -1;
+  let liveRatio = null; // 出陣中、次の段階までどこまで進んだか（0〜1。出陣していなければ null）
   let petalPts, petalData = [];
   let rotY = 0.72, dragging = false, lastX = 0, spinPause = 0;
   let MAT, currentDef = null;
@@ -25,6 +26,7 @@ const Castle3D = (() => {
     }
     stageGroups = [];
     ghostLines = [];
+    ghostFills = [];
     billboards = [];
     builtStage = -1;
   }
@@ -386,8 +388,19 @@ const Castle3D = (() => {
         edges.visible = false;
         castleHolder.add(edges);
         ghostLines.push(edges);
+        // 出陣中の普請：下絵の箱が、進んだ分だけ下から和紙色に満ちていく
+        const fillGeo = new THREE.BoxGeometry(s.ghostW * 0.98, s.ghostH, s.ghostW * 0.98);
+        fillGeo.translate(0, s.ghostH / 2, 0);
+        const fill = new THREE.Mesh(fillGeo, new THREE.MeshBasicMaterial({
+          color: 0xefe6d0, transparent: true, opacity: 0.28, depthWrite: false,
+        }));
+        fill.position.y = s.y;
+        fill.visible = false;
+        castleHolder.add(fill);
+        ghostFills.push(fill);
       } else {
         ghostLines.push(null);
+        ghostFills.push(null);
       }
     });
 
@@ -582,6 +595,7 @@ const Castle3D = (() => {
     show = null;
     crew.parts.forEach((m) => (m.visible = false));
     crew.dust.visible = false;
+    liveCrewOn = false; // 出陣中なら、次のフレームで updateLiveCrew が職人を戻す
   }
 
   // 毎フレームの計算用（THREE はモジュール読み込み後に使えるので buildCrew で作る）
@@ -602,15 +616,7 @@ const Castle3D = (() => {
       const pitch = walking ? 0.08 : Math.max(0, Math.sin(time * 11 + w.ph)) * 0.55;
       _p.set(Math.cos(w.a) * r * ring, y + 0.42 * CREW_SCALE + bob, Math.sin(w.a) * r * ring);
       const face = lt > SHOW.leave ? -w.a + Math.PI / 2 : -w.a - Math.PI / 2; // 作業中は中心向き、去るときは外向き
-      _q.setFromEuler(_e.set(0, face, 0));
-      _w.compose(_p, _q, _s.setScalar(k * CREW_SCALE));
-      crew.parts.forEach((m, pi) => {
-        const { off, upper } = m.userData;
-        _m.makeTranslation(off.x, off.y, off.z);
-        if (upper) _m.premultiply(_r.makeRotationX(-pitch));
-        if (pi === 4 && !w.carry) _m.scale(_s.setScalar(0.0001));
-        m.setMatrixAt(i, _m.premultiply(_w));
-      });
+      setWorker(i, w, face, k, pitch);
     });
     crew.parts.forEach((m) => (m.instanceMatrix.needsUpdate = true));
     // 砂埃：足元から湧いて広がり、上演の中ほどで最も濃くなる
@@ -633,6 +639,43 @@ const Castle3D = (() => {
       show.stage.group.scale.set(1, 0.6 + 0.4 * (1 - Math.pow(1 - u, 3)), 1);
     }
     if (t >= SHOW.end) finishShow();
+  }
+
+  /** 職人 i を _p の位置に、face の向き・大きさ k・上半身の傾き pitch で置く */
+  function setWorker(i, w, face, k, pitch) {
+    _q.setFromEuler(_e.set(0, face, 0));
+    _w.compose(_p, _q, _s.setScalar(k * CREW_SCALE));
+    crew.parts.forEach((m, pi) => {
+      const { off, upper } = m.userData;
+      _m.makeTranslation(off.x, off.y, off.z);
+      if (upper) _m.premultiply(_r.makeRotationX(-pitch));
+      if (pi === 4 && !w.carry) _m.scale(_s.setScalar(0.0001));
+      m.setMatrixAt(i, _m.premultiply(_w));
+    });
+  }
+
+  /**
+   * 出陣中の普請：上演していない間、職人の三人に一人が次の段階の下絵の周りで槌を振るい続ける。
+   * 出陣が終わる（liveRatio が null）か、天守が成って次の段階がなければ下がらせる
+   */
+  let liveCrewOn = false;
+  function updateLiveCrew(time) {
+    if (!crew || show) return;
+    const next = stageGroups[builtStage + 1];
+    const on = liveRatio != null && !!next;
+    if (on !== liveCrewOn) {
+      crew.parts.forEach((m) => (m.visible = on));
+      liveCrewOn = on;
+    }
+    if (!on) return;
+    const ring = Math.max(2, next.ghostW / 2);
+    crew.workers.forEach((w, i) => {
+      const k = i % 3 === 0 ? 1 : 0.0001;
+      const pitch = Math.max(0, Math.sin(time * 7 + w.ph)) * 0.55;
+      _p.set(Math.cos(w.a) * w.r * ring, next.y + 0.42 * CREW_SCALE, Math.sin(w.a) * w.r * ring);
+      setWorker(i, w, -w.a - Math.PI / 2, k, pitch);
+    });
+    crew.parts.forEach((m) => (m.instanceMatrix.needsUpdate = true));
   }
 
   /** 後処理（AO）込みで1枚描く */
@@ -788,11 +831,34 @@ const Castle3D = (() => {
     if (animate && idx > prev && idx >= 1) startShow(idx);
     ghostLines.forEach((gl, i) => { if (gl) gl.visible = i === idx + 1; });
     builtStage = idx;
+    applyLive();
     const top = stageGroups[idx].top;
     const cp = currentDef && currentDef.compound;
     const compoundR = cp && idx >= 1 ? cp.size / 2 + (cp.moatW || 0) + 2 : 0;
     camLookYT = Math.max(4.5, top * 0.46);
     camDistT = Math.max(20, top * 1.35 + 8, compoundR * 1.35);
+  }
+
+  /**
+   * 出陣中の普請の進み具合を見せる。ratio は次の段階までの割合（0〜1）、null で出陣前の姿に戻す。
+   * 段階そのものを上げるのは setStage（出陣中に段階を越えたら、記録の前でも上げてよい）
+   */
+  function setLiveRatio(ratio) {
+    liveRatio = ratio == null ? null : Math.max(0, Math.min(1, ratio));
+    applyLive();
+  }
+
+  function applyLive() {
+    const next = builtStage + 1;
+    ghostFills.forEach((f, i) => {
+      if (!f) return;
+      const on = liveRatio != null && i === next;
+      f.visible = on;
+      if (on) f.scale.y = Math.max(0.02, liveRatio);
+    });
+    ghostLines.forEach((gl, i) => {
+      if (gl) gl.material.opacity = liveRatio != null && i === next ? 0.35 + 0.45 * liveRatio : 0.35;
+    });
   }
 
   function tick() {
@@ -815,6 +881,7 @@ const Castle3D = (() => {
     for (const b of billboards) b.rotation.y = yaw;
 
     updateShow(dt, elapsed);
+    updateLiveCrew(elapsed);
 
     const pos = petalPts.geometry.attributes.position;
     for (let i = 0; i < petalData.length; i++) {
@@ -857,5 +924,5 @@ const Castle3D = (() => {
     else if (!on && composer) { composer.dispose(); composer = null; }
   }
 
-  return { init, loadCastle, setStage, setView, snapshot, snapshotShow, onResize, debugInfo, setAO };
+  return { init, loadCastle, setStage, setLiveRatio, setView, snapshot, snapshotShow, onResize, debugInfo, setAO };
 })();

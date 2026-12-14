@@ -65,9 +65,10 @@
     $("koku").textContent = st.koku.toLocaleString();
   }
 
-  function updateStageUI() {
+  /** extra は出陣中にまだ記録していない石高（出陣中は普請の進みを先に見せる） */
+  function updateStageUI(extra = 0) {
     const cid = Store.state.currentCastle;
-    const p = Store.stageProgressFor(cid);
+    const p = Store.stageProgressFor(cid, extra);
     $("stage-castle").textContent = CASTLE_MAP[cid].name;
     $("stage-name").textContent = p.stages[p.idx].name;
     $("stage-next").textContent = p.remain > 0
@@ -115,6 +116,40 @@
     }
   }
 
+  // ---------- 出陣中の普請 ----------
+  // 出陣中は、経過した分の石高（退いても持ち帰れる分）で城を先に建てて見せる。
+  // 段階を越えたら職人の普請を上演し、記録したときに祝いのトーストと鐘を出す（集中を乱さないよう出陣中は鳴らさない）
+  let liveCastle = null;   // 出陣中の普請を見せている城
+  let liveShown = -1;      // 出陣中に見せている段階
+
+  function liveExtra(session) {
+    const elapsedMin = Math.floor((Date.now() - session.startAt) / 60000);
+    return elapsedMin >= 1 ? Store.kokuFor(Math.min(elapsedMin, session.minutes), session.battle) : 0;
+  }
+
+  function updateLiveBuild(session) {
+    const cid = Store.state.currentCastle;
+    if (cid !== liveCastle) {
+      liveCastle = cid;
+      liveShown = currentStage;
+    }
+    const extra = liveExtra(session);
+    const p = Store.stageProgressFor(cid, extra);
+    if (p.idx > liveShown) {
+      // 一段だけ上がるときは普請を上演する（復帰直後などで何段も越えたら、そのまま見せる）
+      Castle3D.setStage(p.idx, p.idx === liveShown + 1);
+      liveShown = p.idx;
+    }
+    Castle3D.setLiveRatio(p.idx >= p.stages.length - 1 ? null : p.ratio);
+    updateStageUI(extra);
+  }
+
+  function endLiveBuild() {
+    liveCastle = null;
+    liveShown = -1;
+    Castle3D.setLiveRatio(null);
+  }
+
   // ---------- タイマーUI ----------
   function showSetup() {
     $("timer-setup").classList.remove("hidden");
@@ -138,6 +173,7 @@
       `${session.battle ? "合戦　" : ""}此度の戦果 ${reward.toLocaleString()}石`;
     $("running-label").textContent = session.battle ? "合戦の陣" : "集中の陣";
     document.title = `${m}:${String(s).padStart(2, "0")} 集中中 — 築城録`;
+    updateLiveBuild(session);
   };
 
   Timer.onComplete = (minutes, session, retreated) => {
@@ -145,8 +181,11 @@
     if (minutes >= 1) useBattleDraw();   // 記録が残る出陣で、引いた合戦を使い切る
     setBattleLook(false);
     showSetup();
+    endLiveBuild();   // 見せた段階は、記録すると石高で確かになる（syncCastle で祝う）
     if (navigator.vibrate) navigator.vibrate([80, 60, 200]);
     if (minutes < 1) {
+      Castle3D.setStage(currentStage, false);
+      updateStageUI();
       queueToast("戦果なし", "一分に満たぬ出陣であった");
       return;
     }
@@ -253,7 +292,16 @@
         $("set-name").value = Store.state.name;
         updateHeader();
         renderBirthdaySetting();
-        checkBirthday();
+        // 初陣の巡見：はじめの一城を引いてから普請を始める（まだ何も記録していない人だけ）
+        const first = Store.drawFirstCastle();
+        if (!first) return checkBirthday();
+        Gacha.showFirstDraw(first, (id) => {
+          currentStage = Store.stageIndexFor(id);
+          Castle3D.loadCastle(CASTLE_MAP[id], currentStage);
+          updateAll();
+          queueToast(CASTLE_MAP[id].name, "ここより普請を始める");
+          checkBirthday();
+        });
       });
       $("splash-login").addEventListener("click", () => Cloud.signIn());
     } else {
