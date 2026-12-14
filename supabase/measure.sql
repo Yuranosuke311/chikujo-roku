@@ -51,3 +51,24 @@ select 期間,
   from t
  group by 期間
  order by 期間 desc;
+
+-- 5) 初陣の巡見（はじめの一城を引く）を入れる前と後で、始めた日の出陣と、始めて7日以内の修練を比べる
+--    「後」＝初陣の巡見で始めた人（state.firstCastle がある）。「前」＝小倉城で始めた人（この項目がない）
+--    成果仮説：後の方が「始めた日に出陣した人の割合」で +10pt 以上なら続ける。差がなければ演出を短くする。
+--    下がれば元に戻す（仮置き・導入から4週間後か、後の人が30人になった時点で判断）
+with u as (
+  select coalesce(state->>'firstCastle', '（小倉城で開始）')                        as 初めの城,
+         case when state->>'firstCastle' is null then '前' else '後' end         as 期間,
+         coalesce((state->>'firstDrawAt')::timestamptz, (state->>'createdAt')::timestamptz) as started_at,
+         (select min((x->>'at')::timestamptz) from jsonb_array_elements(state->'sessions') x) as first_at
+    from public.castle_saves
+)
+select 期間, 初めの城,
+       count(*)                                                                   as 人数,
+       count(*) filter (where first_at::date = started_at::date)                  as 始めた日に出陣,
+       round(100.0 * count(*) filter (where first_at::date = started_at::date) / nullif(count(*), 0), 1) as 始めた日に出陣_割合,
+       count(*) filter (where first_at < started_at + interval '7 days')          as 七日以内に修練,
+       round(100.0 * count(*) filter (where first_at < started_at + interval '7 days') / nullif(count(*), 0), 1) as 七日以内に修練_割合
+  from u
+ group by rollup (期間, 初めの城)
+ order by 期間 desc nulls last, 初めの城;

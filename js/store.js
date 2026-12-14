@@ -67,6 +67,24 @@ const Store = (() => {
     };
   }
 
+  /**
+   * 初陣の巡見：はじめの一城を FIRST_CASTLES から引き、その城の普請から始める。
+   * まだ何も記録していない人にだけ一度引ける。引いた城と日時は効果測定のために残す
+   * （firstCastle がある人＝初陣の巡見で始めた人。以前からの人は小倉城で始めていて、この項目がない）。
+   * 引けなかったら null
+   */
+  function drawFirstCastle(rand = Math.random) {
+    if (state.firstCastle || state.sessions.length || state.koku) return null;
+    const id = FIRST_CASTLES[Math.floor(rand() * FIRST_CASTLES.length)];
+    state.currentCastle = id;
+    state.blueprints = [id];
+    state.castleProgress = { [id]: 0 };
+    state.firstCastle = id;
+    state.firstDrawAt = new Date().toISOString();
+    save();
+    return id;
+  }
+
   function load() {
     let isNew = true;
     try {
@@ -256,18 +274,19 @@ const Store = (() => {
     return state.castleProgress[castleId] || 0;
   }
 
-  function stageIndexFor(castleId) {
+  /** extra は出陣中にまだ記録していない石高（出陣中の普請を先に見せるため） */
+  function stageIndexFor(castleId, extra = 0) {
     const stages = stagesFor(castleId);
-    const p = progressOf(castleId);
+    const p = progressOf(castleId) + extra;
     let idx = 0;
     for (let i = 0; i < stages.length; i++) if (p >= stages[i].koku) idx = i;
     return idx;
   }
 
-  function stageProgressFor(castleId) {
+  function stageProgressFor(castleId, extra = 0) {
     const stages = stagesFor(castleId);
-    const p = progressOf(castleId);
-    const idx = stageIndexFor(castleId);
+    const p = progressOf(castleId) + extra;
+    const idx = stageIndexFor(castleId, extra);
     if (idx >= stages.length - 1) return { idx, ratio: 1, remain: 0, stages };
     const cur = stages[idx].koku;
     const next = stages[idx + 1].koku;
@@ -414,7 +433,7 @@ const Store = (() => {
     get revision() { return revision; },
     get subjects() { return state.subjects; },
     TITLES, BATTLE_CHANCE, DEFAULT_SUBJECTS, SUBJECT_COLORS, KOKU_PER_MIN, NAME_MAX, SUBJECT_NAME_MAX, MEMO_MAX,
-    dateKey, kokuFor, addSession, deleteSession, titleFor,
+    dateKey, kokuFor, addSession, deleteSession, titleFor, drawFirstCastle,
     stagesFor, progressOf, stageIndexFor, stageProgressFor, isComplete,
     minutesOn, sessionsOn, weekMinutes, streak, subjectTotals, visualCompare,
   };

@@ -18,7 +18,7 @@
 const CASTLES = [
   {
     masonry: "nozura", compound: { size: 34, moat: "water", moatW: 5, wallH: 2.0, yagura: 2 },
-    id: "kokura", lonlat: [130.874, 33.884], name: "小倉城", kuni: "豊前国", rarity: "始", cost: 30000,
+    id: "kokura", lonlat: [130.874, 33.884], name: "小倉城", kuni: "豊前国", rarity: "R", cost: 30000,
     desc: "最上階が下より張り出す唐造りの天守",
     stone: { wb: 20, wt: 14.5, h: 5.5, curve: 1.1 },
     wall: "white", roofColor: "#3b414c",
@@ -183,10 +183,16 @@ const CASTLES = [
 const CASTLE_MAP = Object.fromEntries(CASTLES.map((c) => [c.id, c]));
 
 /**
- * ガチャの排出率（小倉城は初期城なので対象外）。上から順に抽選する。
+ * 初陣の巡見（はじめの一城）の候補。天守完成まで 30〜50時間に収まる城だけにする。
+ * 4城から等しい確率で引く
+ */
+const FIRST_CASTLES = ["kokura", "inuyama", "hirosaki", "hikone"];
+
+/**
+ * ガチャの排出率。上から順に抽選する。
  * 幻＝今は無き天守。SSR とは別の枠で、R から 1% を回した（SR・SSR の率は変えていない）
  */
 const GACHA_RATES = { "幻": 0.01, SSR: 0.06, SR: 0.24, R: 0.69 };
 
-const RARITY_LABEL = { "始": "はじまりの城", R: "名城", SR: "大名城", SSR: "天下の名城", "幻": "失われし天守" };
-const RARITY_COLOR = { "始": "#4c453b", R: "#32485e", SR: "#a63c2e", SSR: "#9c7c34", "幻": "#2a2622" };
+const RARITY_LABEL = { R: "名城", SR: "大名城", SSR: "天下の名城", "幻": "失われし天守" };
+const RARITY_COLOR = { R: "#32485e", SR: "#a63c2e", SSR: "#9c7c34", "幻": "#2a2622" };

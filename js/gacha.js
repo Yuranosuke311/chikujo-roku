@@ -43,63 +43,109 @@ const Gacha = (() => {
   }
 
   // ---------- 絵図（実測地形＋しるし） ----------
-  function buildMap() {
-    const NS = "http://www.w3.org/2000/svg";
-    const land = document.getElementById("jp-land");
+  const NS = "http://www.w3.org/2000/svg";
+
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function drawLand(landId) {
+    const land = document.getElementById(landId);
     land.innerHTML = "";
-    JAPAN_MAP.paths.forEach((d) => {
-      const p = document.createElementNS(NS, "path");
-      p.setAttribute("d", d);
-      land.appendChild(p);
-    });
+    JAPAN_MAP.paths.forEach((d) => land.appendChild(svgEl("path", { d })));
+  }
+
+  /** 城のしるし（波紋・選択の輪・城の形・名）。cls は g に付けるクラス */
+  function makeMarker(c, cls) {
+    const [px, py] = JAPAN_MAP.project(c.lonlat[0], c.lonlat[1]);
+    const g = svgEl("g", { class: cls, transform: `translate(${px.toFixed(1)},${py.toFixed(1)})` });
+    g.dataset.id = c.id;
+    g.appendChild(svgEl("circle", { class: "ping-ring", r: "7" }));
+    g.appendChild(svgEl("circle", { class: "sel-ring", r: "11.5" }));
+    g.appendChild(svgEl("path", { class: "marker-icon", d: GLYPH, transform: "scale(0.85)" }));
+    return g;
+  }
+
+  function buildMap() {
+    drawLand("jp-land");
     const layer = document.getElementById("map-markers");
     layer.innerHTML = "";
     CASTLES.forEach((c) => {
-      const [px, py] = JAPAN_MAP.project(c.lonlat[0], c.lonlat[1]);
-      const g = document.createElementNS(NS, "g");
-      g.setAttribute("class", "map-marker locked");
-      g.setAttribute("transform", `translate(${px.toFixed(1)},${py.toFixed(1)})`);
-      g.dataset.id = c.id;
-
-      const ping = document.createElementNS(NS, "circle");
-      ping.setAttribute("class", "ping-ring");
-      ping.setAttribute("r", "7");
-      g.appendChild(ping);
-
-      const sel = document.createElementNS(NS, "circle");
-      sel.setAttribute("class", "sel-ring");
-      sel.setAttribute("r", "11.5");
-      g.appendChild(sel);
-
-      const icon = document.createElementNS(NS, "path");
-      icon.setAttribute("class", "marker-icon");
-      icon.setAttribute("d", GLYPH);
-      icon.setAttribute("transform", "scale(0.85)");
-      g.appendChild(icon);
-
-      const q = document.createElementNS(NS, "text");
-      q.setAttribute("class", "marker-q");
-      q.setAttribute("y", "4");
-      q.textContent = "？";
-      g.appendChild(q);
-
-      const label = document.createElementNS(NS, "text");
-      label.setAttribute("class", "marker-name");
-      label.setAttribute("y", "17");
-      label.textContent = c.name;
-      g.appendChild(label);
-
-      const hit = document.createElementNS(NS, "circle");
-      hit.setAttribute("class", "marker-hit");
-      hit.setAttribute("r", "9.5");
-      g.appendChild(hit);
-
+      const g = makeMarker(c, "map-marker locked");
+      g.appendChild(svgEl("text", { class: "marker-q", y: "4" }, "？"));
+      g.appendChild(svgEl("text", { class: "marker-name", y: "17" }, c.name));
+      g.appendChild(svgEl("circle", { class: "marker-hit", r: "9.5" }));
       g.addEventListener("click", () => {
         selectedId = c.id;
         render();
       });
       layer.appendChild(g);
     });
+  }
+
+  // ---------- 初陣の巡見（はじめの一城） ----------
+  /**
+   * 候補の城を順に灯し、だんだん遅くして引いた城（id）で止める。
+   * 波紋のあとに札を見せ、「普請を始める」で onStart を呼ぶ
+   */
+  function showFirstDraw(id, onStart) {
+    drawLand("first-land");
+    const layer = document.getElementById("first-markers");
+    layer.innerHTML = "";
+    const pts = FIRST_CASTLES.map((cid) => JAPAN_MAP.project(...CASTLE_MAP[cid].lonlat));
+    const marks = FIRST_CASTLES.map((cid, k) => {
+      const g = makeMarker(CASTLE_MAP[cid], "first-marker");
+      // 近くに別の候補があれば（犬山と彦根）、名はそれと反対の横に出して重ならないようにする
+      const [x, y] = pts[k];
+      const near = pts.find(([x2, y2], j) => j !== k && Math.hypot(x2 - x, y2 - y) < 30);
+      const label = near
+        ? { x: near[0] < x ? "11" : "-11", y: "3", style: `text-anchor:${near[0] < x ? "start" : "end"}` }
+        : { y: "18" };
+      g.appendChild(svgEl("text", { class: "marker-name", ...label }, CASTLE_MAP[cid].name));
+      layer.appendChild(g);
+      return g;
+    });
+    const result = document.getElementById("first-result");
+    result.classList.add("hidden");
+    result.classList.remove("card-in");
+    document.getElementById("first-sub").textContent = "そなたが築く城を占う";
+    document.getElementById("first-modal").classList.remove("hidden");
+
+    const target = FIRST_CASTLES.indexOf(id);
+    const steps = FIRST_CASTLES.length * 3 + target;   // 三巡して、引いた城で止まる
+    let i = 0, delay = 70;
+    const step = () => {
+      marks.forEach((m, k) => m.classList.toggle("lit", k === i % marks.length));
+      if (i >= steps) return settle();
+      i += 1;
+      delay *= 1.13;
+      setTimeout(step, delay);
+    };
+    const settle = () => {
+      marks[target].classList.remove("lit");
+      marks[target].classList.add("chosen");
+      const c = CASTLE_MAP[id];
+      setTimeout(() => {
+        document.getElementById("first-sub").textContent = "そなたが築く城は";
+        document.getElementById("first-rarity").textContent = RARITY_LABEL[c.rarity];
+        document.getElementById("first-rarity").style.color = RARITY_COLOR[c.rarity];
+        document.getElementById("first-kuni").textContent = c.kuni;
+        document.getElementById("first-name").textContent = c.name;
+        document.getElementById("first-desc").textContent = c.desc;
+        result.classList.remove("hidden");
+        void result.offsetWidth;
+        result.classList.add("card-in");
+      }, 1100);
+    };
+    document.getElementById("first-start").onclick = () => {
+      document.getElementById("first-modal").classList.add("hidden");
+      selectedId = id;
+      if (onStart) onStart(id);
+    };
+    setTimeout(step, 400);
   }
 
   // ---------- 抽選 ----------
@@ -252,5 +298,5 @@ const Gacha = (() => {
     renderDetail();
   }
 
-  return { init, render };
+  return { init, render, showFirstDraw };
 })();

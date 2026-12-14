@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 <script>window.addEventListener("error", (e) => { window.__lastError = e.message + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno; });</script>
 </head>
 <body>
@@ -319,6 +319,27 @@
   </div>
 </div>
 
+<!-- 初陣の巡見（はじめの一城を引く） -->
+<div id="first-modal" class="modal hidden">
+  <div class="modal-card first-card" id="first-card">
+    <p class="modal-title">初陣の巡見</p>
+    <p class="modal-sub" id="first-sub">そなたが築く城を占う</p>
+    <div class="map-wrap first-map-wrap">
+      <svg id="first-map" viewBox="30 150 270 230" role="img" aria-label="はじめの一城の候補を記した絵図">
+        <g class="jp-land" id="first-land"></g>
+        <g id="first-markers"></g>
+      </svg>
+    </div>
+    <div id="first-result" class="first-result hidden">
+      <p class="gacha-rarity" id="first-rarity"></p>
+      <p class="gacha-kuni" id="first-kuni"></p>
+      <p class="gacha-name" id="first-name"></p>
+      <p class="gacha-desc" id="first-desc"></p>
+      <button id="first-start" class="btn btn-primary btn-wide">普請を始める</button>
+    </div>
+  </div>
+</div>
+
 <!-- 築城演出 -->
 <div id="build-toast" class="build-toast hidden">
   <p class="build-toast-title" id="build-toast-title"></p>
@@ -331,17 +352,17 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/three-boot.js?v=11"></script>
-<script src="js/cloud-config.js?v=11"></script>
-<script type="module" src="js/cloud.js?v=11"></script>
-<script src="js/japan-map.js?v=11"></script>
-<script src="js/castles-data.js?v=11"></script>
-<script src="js/store.js?v=11"></script>
-<script src="js/castle-parts.js?v=11"></script>
-<script src="js/castle.js?v=11"></script>
-<script src="js/timer.js?v=11"></script>
-<script src="js/diary.js?v=11"></script>
-<script src="js/gacha.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script type="module" src="js/three-boot.js?v=12"></script>
+<script src="js/cloud-config.js?v=12"></script>
+<script type="module" src="js/cloud.js?v=12"></script>
+<script src="js/japan-map.js?v=12"></script>
+<script src="js/castles-data.js?v=12"></script>
+<script src="js/store.js?v=12"></script>
+<script src="js/castle-parts.js?v=12"></script>
+<script src="js/castle.js?v=12"></script>
+<script src="js/timer.js?v=12"></script>
+<script src="js/diary.js?v=12"></script>
+<script src="js/gacha.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>
